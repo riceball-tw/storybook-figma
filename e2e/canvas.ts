@@ -1,5 +1,11 @@
-import { type FrameLocator, type Locator, type Page, expect } from '@playwright/test';
-import { type Anchor, decodeAnchor } from '../.storybook/pins/anchor';
+import { type FrameLocator, type Locator, type Page, test as base, expect } from '@playwright/test';
+import { type Anchor, decodeAnchor, encodeAnchor } from '../.storybook/pins/anchor';
+
+export { expect };
+
+/** Story ids of e2e/storybook/fixture.stories.tsx. */
+export const CARD = 'fixture--card';
+export const TALL = 'fixture--tall';
 
 /** A story opened in Storybook, with the comment pin controls around it. */
 export class Canvas {
@@ -60,6 +66,31 @@ export class Canvas {
     return decodeAnchor(new URL(this.page.url()).searchParams.get('pin'));
   }
 }
+
+export const test = base.extend<{ canvas: Canvas }>({
+  canvas: async ({ page }, use) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    // Storybook catches crashes in addons and only logs them.
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await use(new Canvas(page));
+    expect(errors, 'page errors').toEqual([]);
+  },
+});
+
+/** The `pin` URL param for a pin in the middle of an element. */
+export const pinOn = (selector: string, overrides: Partial<Anchor> = {}) =>
+  encodeAnchor({
+    type: 'pin',
+    storyId: CARD,
+    selector,
+    x: 0.5,
+    y: 0.5,
+    viewport: [1280, 720],
+    ...overrides,
+  } as Anchor);
 
 export async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();

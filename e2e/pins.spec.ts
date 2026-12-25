@@ -1,29 +1,4 @@
-import { test as base, expect } from '@playwright/test';
-import { type Anchor, encodeAnchor } from '../.storybook/pins/anchor';
-import { Canvas, boxOf } from './canvas';
-
-const CARD = 'fixture--card';
-const TALL = 'fixture--tall';
-
-const test = base.extend<{ canvas: Canvas }>({
-  canvas: async ({ page }, use) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await use(new Canvas(page));
-    expect(errors, 'uncaught page errors').toEqual([]);
-  },
-});
-
-const pinOn = (selector: string, overrides: Partial<Anchor> = {}) =>
-  encodeAnchor({
-    type: 'pin',
-    storyId: CARD,
-    selector,
-    x: 0.5,
-    y: 0.5,
-    viewport: [1280, 720],
-    ...overrides,
-  } as Anchor);
+import { CARD, Canvas, TALL, boxOf, expect, pinOn, test } from './canvas';
 
 test.describe('placing', () => {
   test('click drops a pin on the clicked element', async ({ canvas }) => {
