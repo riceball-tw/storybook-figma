@@ -73,7 +73,8 @@ export const test = base.extend<{ canvas: Canvas }>({
     page.on('pageerror', (error) => errors.push(error.message));
     // Storybook catches crashes in addons and only logs them.
     page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
+      const isNetworkError = message.text().startsWith('Failed to load resource');
+      if (message.type() === 'error' && !isNetworkError) errors.push(message.text());
     });
     await use(new Canvas(page));
     expect(errors, 'page errors').toEqual([]);

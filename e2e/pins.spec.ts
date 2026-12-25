@@ -149,10 +149,10 @@ test.describe('sharing', () => {
 });
 
 test.describe('clearing', () => {
-  test('remove button clears the pin and the URL', async ({ canvas, page }) => {
+  test('clear button removes the pin and the URL', async ({ canvas, page }) => {
     await canvas.open(CARD, pinOn('article'));
     await expect(canvas.pin).toBeVisible();
-    await page.getByRole('button', { name: 'Remove pin' }).click();
+    await page.getByRole('button', { name: 'Clear selected pin' }).click();
     await expect(canvas.pin).toBeHidden();
     await expect(page).not.toHaveURL(/pin=/);
   });

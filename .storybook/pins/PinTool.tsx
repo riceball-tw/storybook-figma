@@ -1,48 +1,96 @@
-import { CloseIcon, CommentAddIcon, LinkBrokenIcon, LinkIcon } from '@storybook/icons';
+import {
+  CloseIcon,
+  CommentAddIcon,
+  EyeCloseIcon,
+  EyeIcon,
+  LinkBrokenIcon,
+  LinkIcon,
+} from '@storybook/icons';
 // Storybook compiles manager files with classic JSX, which needs React in scope.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button, ToggleButton, useCopyButton } from 'storybook/internal/components';
 import { useChannel, useStorybookApi } from 'storybook/manager-api';
-import { EVENTS, type PlacedPayload, type StatusPayload, type SyncPayload } from './events';
-import { usePin } from './usePin';
+import {
+  type CanvasPin,
+  DRAFT_ID,
+  EVENTS,
+  type PlacedPayload,
+  type SelectedPayload,
+  type StatusPayload,
+  type SyncPayload,
+} from './events';
+import type { ThreadStore } from './threadStore';
+import { useSelectedPin, useThreads } from './usePins';
 
 const SHORTCUT = ['alt', 'C'];
 
-export function PinTool({ addonId, panelId }: { addonId: string; panelId: string }) {
+interface PinToolProps {
+  addonId: string;
+  panelId: string;
+  store: ThreadStore;
+}
+
+export function PinTool({ addonId, panelId, store }: PinToolProps) {
   const api = useStorybookApi();
-  const { anchor, isStale, link, place, remove } = usePin();
+  const { anchor, token, isStale, link, select, place, clear } = useSelectedPin();
+  const { threads } = useThreads(store);
   const [commenting, setCommenting] = useState(false);
-  const [detached, setDetached] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [detached, setDetached] = useState<string[]>([]);
+
+  const pins = useMemo(() => {
+    const visible: CanvasPin[] = threads
+      .filter((thread) => !hidden || thread.token === token)
+      .map((thread) => ({
+        id: thread.id,
+        description: `Comment ${thread.id}: ${thread.comment}`,
+        anchor: thread.anchor,
+        selected: thread.token === token,
+      }));
+    if (anchor && !visible.some((pin) => pin.selected)) {
+      visible.push({ id: DRAFT_ID, description: 'New comment', anchor, selected: true });
+    }
+    return visible;
+  }, [threads, hidden, token, anchor]);
+
+  const openPanel = () => {
+    api.setSelectedPanel(panelId);
+    api.togglePanel(true);
+  };
 
   const emit = useChannel(
     {
-      [EVENTS.READY]: () => emit(EVENTS.SYNC, { commenting, anchor } satisfies SyncPayload),
+      [EVENTS.READY]: () => emit(EVENTS.SYNC, { commenting, pins } satisfies SyncPayload),
       [EVENTS.PLACED]: (placement: PlacedPayload) => {
         setCommenting(false);
         place(placement);
-        api.setSelectedPanel(panelId);
-        api.togglePanel(true);
+        openPanel();
+      },
+      [EVENTS.SELECTED]: ({ id }: SelectedPayload) => {
+        const thread = threads.find((candidate) => candidate.id === id);
+        if (thread) select(thread.token);
+        openPanel();
       },
       [EVENTS.CANCELLED]: () => setCommenting(false),
       [EVENTS.STATUS]: (status: StatusPayload) => setDetached(status.detached),
     },
-    [api, place, commenting, anchor],
+    [api, select, place, commenting, pins, threads],
   );
 
   useEffect(() => {
-    emit(EVENTS.SYNC, { commenting, anchor } satisfies SyncPayload);
-  }, [emit, commenting, anchor]);
+    emit(EVENTS.SYNC, { commenting, pins } satisfies SyncPayload);
+  }, [emit, commenting, pins]);
 
   // Leaving the canvas (e.g. for a docs page) unmounts the tool.
   useEffect(
-    () => () => emit(EVENTS.SYNC, { commenting: false, anchor: null } satisfies SyncPayload),
+    () => () => emit(EVENTS.SYNC, { commenting: false, pins: [] } satisfies SyncPayload),
     [emit],
   );
 
   // Storybook keeps custom params when switching stories; a pin only belongs to one.
   useEffect(() => {
-    if (isStale) remove();
-  }, [isStale, remove]);
+    if (isStale) clear();
+  }, [isStale, clear]);
 
   useEffect(() => {
     api.setAddonShortcut(addonId, {
@@ -76,13 +124,24 @@ export function PinTool({ addonId, panelId }: { addonId: string; panelId: string
       >
         <CommentAddIcon />
       </ToggleButton>
+      {threads.length > 0 && (
+        <ToggleButton
+          padding="small"
+          variant="ghost"
+          pressed={hidden}
+          ariaLabel="Hide comment pins"
+          onClick={() => setHidden((current) => !current)}
+        >
+          {hidden ? <EyeCloseIcon /> : <EyeIcon />}
+        </ToggleButton>
+      )}
       {link && (
         <>
           <CopyPinLink key={link} href={link} />
-          <Button padding="small" variant="ghost" ariaLabel="Remove pin" onClick={remove}>
+          <Button padding="small" variant="ghost" ariaLabel="Clear selected pin" onClick={clear}>
             <CloseIcon />
           </Button>
-          {detached && (
+          {pins.some((pin) => pin.selected && detached.includes(pin.id)) && (
             <span
               role="status"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}

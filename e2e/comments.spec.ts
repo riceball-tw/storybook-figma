@@ -1,24 +1,8 @@
 import type { Page } from '@playwright/test';
-import type { IssueTracker } from '../.storybook/pins/issue';
 import { CARD, Canvas, TALL, boxOf, expect, pinOn, test } from './canvas';
-
-const GITHUB: IssueTracker = { provider: 'github', repository: 'https://github.test/org/repo' };
-const GITLAB: IssueTracker = {
-  provider: 'gitlab',
-  repository: 'https://gitlab.test/tools/group/repo.git/',
-};
+import { GITHUB, GITLAB, useTracker } from './tracker';
 
 const commentBox = (page: Page) => page.getByRole('textbox', { name: 'Comment' });
-
-async function useTracker(page: Page, tracker: IssueTracker) {
-  await page.addInitScript((issues) => {
-    window.E2E_ISSUES = issues;
-  }, tracker);
-  // Never leave the test machine.
-  await page.context().route(/\.test\//, (route) =>
-    route.fulfill({ contentType: 'text/html', body: 'New issue' }),
-  );
-}
 
 async function openIssue(page: Page, name: string) {
   const popup = page.waitForEvent('popup');
@@ -125,7 +109,7 @@ test('a draft survives until its issue is opened and a new pin is placed', async
   await canvas.dropPin(save.x + 20, save.y + 5);
   await expect(commentBox(page)).toHaveValue('First');
   await page.locator(`[data-item-id="${TALL}"]`).click();
-  await expect(page.getByText('No pin selected')).toBeVisible();
+  await expect(page.getByText('No comments on this story')).toBeVisible();
   await page.goBack();
   await expect(commentBox(page)).toHaveValue('First');
 

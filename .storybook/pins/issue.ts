@@ -1,3 +1,6 @@
+import { decodeAnchor } from './anchor';
+
+
 export interface IssueTracker {
   provider: 'github' | 'gitlab';
   /** Web address of the repository. Self-hosted servers work too. */
@@ -44,8 +47,11 @@ export function createIssueLink(tracker: IssueTracker, { title, body }: IssueCon
     : { href: newIssueUrl(tracker, { title }), bodyIncluded: false };
 }
 
+export const repositoryUrl = (repository: string) =>
+  repository.replace(/\/+$/, '').replace(/\.git$/, '');
+
 function newIssueUrl({ provider, repository }: IssueTracker, content: Partial<IssueContent>) {
-  const base = repository.replace(/\/+$/, '').replace(/\.git$/, '');
+  const base = repositoryUrl(repository);
   const [path, titleParam, bodyParam] =
     provider === 'gitlab'
       ? ['/-/issues/new', 'issue[title]', 'issue[description]']
@@ -55,4 +61,23 @@ function newIssueUrl({ provider, repository }: IssueTracker, content: Partial<Is
   if (content.title) params.set(titleParam, content.title);
   if (content.body) params.set(bodyParam, content.body);
   return `${base}${path}?${params}`;
+}
+
+const PIN_LINK = /[?&]pin=([\w-]+)/g;
+
+const FOOTER = /\n*---\n\*\*[^\n]*\[Open pin in Storybook\]\(<[^\n]*>\)\s*$/;
+
+/**
+ * The comment and pin of an issue, or null if it has no pin link. Any issue counts, not only those
+ * created from Storybook, so pasting a pin link into an existing issue works too.
+ */
+export function readIssueContent({ title, body }: IssueContent) {
+  const text = body.replaceAll('\r\n', '\n');
+  for (const [, token] of text.matchAll(PIN_LINK)) {
+    const anchor = decodeAnchor(token);
+    if (anchor) {
+      return { token, anchor, comment: FOOTER.test(text) ? text.replace(FOOTER, '').trim() : title };
+    }
+  }
+  return null;
 }

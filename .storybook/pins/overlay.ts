@@ -1,5 +1,5 @@
-import type { Anchor, Placement } from './anchor';
-import type { SyncPayload } from './events';
+import type { Placement } from './anchor';
+import { type CanvasPin, DRAFT_ID, type SyncPayload } from './events';
 import {
   type Box,
   createPin,
@@ -21,25 +21,38 @@ const DETACHED_DELAY = 1000;
 const STYLES = `
   :host { all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
   :host([data-commenting]) { pointer-events: auto; cursor: crosshair; touch-action: none; }
-  div { position: fixed; top: 0; left: 0; box-sizing: border-box; pointer-events: none; }
+  div, button { position: fixed; top: 0; left: 0; box-sizing: border-box; pointer-events: none; }
   [hidden] { display: none; }
   .target { border: 1px dashed #7c3aed; }
   .section { border: 2px solid #7c3aed; border-radius: 4px; background: rgb(124 58 237 / 0.12); }
   .pin {
-    width: ${PIN_SIZE}px; height: ${PIN_SIZE}px; margin: -${PIN_SIZE}px 0 0; border: 2px solid #fff;
-    border-radius: 50% 50% 50% 0; background: #7c3aed; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+    min-width: ${PIN_SIZE}px; height: ${PIN_SIZE}px; margin: -${PIN_SIZE}px 0 0; padding: 0 4px;
+    border: 2px solid #fff; border-radius: 12px 12px 12px 0; background: #7c3aed; color: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); font: 700 11px/1 system-ui, sans-serif;
+    pointer-events: auto; cursor: pointer;
   }
+  :host([data-commenting]) .pin { pointer-events: none; }
   /* Hang below the point when there is no room above it. */
-  .pin[data-below] { margin: 0; border-radius: 0 50% 50% 50%; }
+  .pin[data-below] { margin: 0; border-radius: 0 12px 12px 12px; }
+  .pin[aria-pressed='true'] { z-index: 1; background: #4c1d95; outline: 2px solid #7c3aed; }
+  .pin:focus-visible { outline: 3px solid #f59e0b; }
 `;
 
 interface Callbacks {
   onPlace: (placement: Placement) => void;
   onCancel: () => void;
-  onDetachedChange: (detached: boolean) => void;
+  onSelect: (id: string) => void;
+  /** Called with the ids of pins whose element is not in the story. */
+  onDetachedChange: (ids: string[]) => void;
 }
 
-export function createOverlay({ onPlace, onCancel, onDetachedChange }: Callbacks) {
+interface View {
+  pin: CanvasPin;
+  marker: HTMLButtonElement;
+  missingSince: number | null;
+}
+
+export function createOverlay({ onPlace, onCancel, onSelect, onDetachedChange }: Callbacks) {
   const host = document.createElement('div');
   host.id = 'storybook-pins-overlay';
   const shadow = host.attachShadow({ mode: 'open' });
@@ -47,19 +60,17 @@ export function createOverlay({ onPlace, onCancel, onDetachedChange }: Callbacks
   style.textContent = STYLES;
   const target = createLayer('target');
   const section = createLayer('section');
-  const pin = createLayer('pin');
-  shadow.append(style, target, section, pin);
+  shadow.append(style, target, section);
   document.body.append(host);
 
   let commenting = false;
-  /** Without a story id while the manager has yet to confirm a new placement. */
-  let anchor: Placement | Anchor | null = null;
+  let views: View[] = [];
   let pointer: { x: number; y: number } | null = null;
   let dragStart: { x: number; y: number } | null = null;
   let frame = 0;
-  let missingSince: number | null = null;
-  let detached = false;
-  let revealed = false;
+  let detached: string[] = [];
+  /** The selected pin still has to be scrolled into view. */
+  let revealPending = false;
 
   function createLayer(className: string) {
     const layer = document.createElement('div');
@@ -91,29 +102,67 @@ export function createOverlay({ onPlace, onCancel, onDetachedChange }: Callbacks
     };
   }
 
+  function setPins(pins: CanvasPin[]) {
+    const selection = (list: CanvasPin[]) => JSON.stringify(list.find((pin) => pin.selected)?.anchor);
+    if (selection(pins) !== selection(views.map((view) => view.pin))) revealPending = true;
+
+    const previous = new Map(views.map((view) => [view.pin.id, view]));
+    views = pins.map((pin) => {
+      const view = previous.get(pin.id);
+      previous.delete(pin.id);
+      return { pin, marker: view?.marker ?? createMarker(pin.id), missingSince: view?.missingSince ?? null };
+    });
+    previous.forEach((view) => view.marker.remove());
+
+    for (const { pin, marker } of views) {
+      marker.ariaLabel = pin.description;
+      marker.ariaPressed = String(pin.selected);
+    }
+  }
+
+  function createMarker(id: string) {
+    const marker = document.createElement('button');
+    marker.type = 'button';
+    marker.className = 'pin';
+    marker.hidden = true;
+    marker.textContent = id === DRAFT_ID ? '' : id;
+    marker.addEventListener('click', () => onSelect(id));
+    shadow.append(marker);
+    return marker;
+  }
+
   /** Runs every frame while something is visible, so pins follow scrolling and animations. */
   function render(now: number) {
     const dragged = dragBox();
-    const element = anchor && findElement(anchor.selector);
-    const placed = anchor && element ? toBox(anchor, element) : null;
+    let sectionBox = dragged;
 
-    if (placed && element && !revealed) {
-      revealed = true;
-      reveal(placed, element);
+    for (const view of views) {
+      const { anchor, selected } = view.pin;
+      const element = findElement(anchor.selector);
+      const box = element && toBox(anchor, element);
+      view.missingSince = element ? null : (view.missingSince ?? now);
+
+      if (selected && box && revealPending) {
+        revealPending = false;
+        reveal(box, element);
+      }
+      if (selected && anchor.type === 'section') sectionBox ??= box;
+
+      // While dragging, only the new section matters.
+      draw(view.marker, dragged ? null : box, false);
+      view.marker.toggleAttribute('data-below', box !== null && box.top < PIN_SIZE);
     }
-    trackDetached(anchor !== null && !element, now);
 
-    draw(section, dragged ?? (anchor?.type === 'section' ? placed : null));
-    draw(pin, !dragged && anchor?.type === 'pin' ? placed : null, false);
-    pin.toggleAttribute('data-below', placed !== null && placed.top < PIN_SIZE);
+    draw(section, sectionBox);
     draw(
       target,
       commenting && pointer && !dragStart
         ? elementAt(pointer.x, pointer.y, host).getBoundingClientRect()
         : null,
     );
+    reportDetached(now);
 
-    frame = commenting || anchor ? requestAnimationFrame(render) : 0;
+    frame = commenting || views.length > 0 ? requestAnimationFrame(render) : 0;
   }
 
   function reveal(box: Box, element: Element) {
@@ -127,16 +176,18 @@ export function createOverlay({ onPlace, onCancel, onDetachedChange }: Callbacks
     }
   }
 
-  function trackDetached(missing: boolean, now: number) {
-    missingSince = missing ? (missingSince ?? now) : null;
-    const next = missingSince !== null && now - missingSince >= DETACHED_DELAY;
-    if (next === detached) return;
-    detached = next;
-    onDetachedChange(detached);
+  function reportDetached(now: number) {
+    const ids = views
+      .filter(({ missingSince }) => missingSince !== null && now - missingSince >= DETACHED_DELAY)
+      .map(({ pin }) => pin.id);
+    if (ids.join() === detached.join()) return;
+    detached = ids;
+    onDetachedChange(ids);
   }
 
   host.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    // Clicks on pins bubble up to here as well.
+    if (!commenting || event.button !== 0) return;
     event.preventDefault();
     host.setPointerCapture(event.pointerId);
     pointer = dragStart = { x: event.clientX, y: event.clientY };
@@ -159,12 +210,27 @@ export function createOverlay({ onPlace, onCancel, onDetachedChange }: Callbacks
     pointer = { x: event.clientX, y: event.clientY };
     const box = dragBox();
     dragStart = null;
-    // Show it right away: the manager answers only after updating the URL.
-    anchor = box
+    const placement = box
       ? createSection(elementForBox(box, host), box)
       : createPin(elementAt(pointer.x, pointer.y, host), pointer.x, pointer.y);
-    onPlace(anchor);
+    showDraft(placement);
+    onPlace(placement);
   });
+
+  /** Without waiting for the manager, which answers only after updating the URL. */
+  function showDraft(placement: Placement) {
+    setPins([
+      ...views
+        .filter(({ pin }) => pin.id !== DRAFT_ID)
+        .map(({ pin }) => ({ ...pin, selected: false })),
+      {
+        id: DRAFT_ID,
+        description: 'New comment',
+        anchor: { ...placement, storyId: '' },
+        selected: true,
+      },
+    ]);
+  }
 
   window.addEventListener(
     'keydown',
@@ -179,11 +245,7 @@ export function createOverlay({ onPlace, onCancel, onDetachedChange }: Callbacks
 
   return {
     update(state: SyncPayload) {
-      if (JSON.stringify(state.anchor) !== JSON.stringify(anchor)) {
-        anchor = state.anchor;
-        missingSince = null;
-        revealed = false;
-      }
+      setPins(state.pins);
       commenting = state.commenting;
       host.toggleAttribute('data-commenting', commenting);
       if (!commenting) pointer = dragStart = null;

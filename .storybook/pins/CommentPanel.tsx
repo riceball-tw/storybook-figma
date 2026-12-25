@@ -1,49 +1,42 @@
+import { SyncIcon } from '@storybook/icons';
 // Storybook compiles manager files with classic JSX, which needs React in scope.
-import React, { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Button, EmptyTabContent, Form, useCopyButton } from 'storybook/internal/components';
+import React, { useEffect, useRef, useState } from 'react';
+import { Badge, Button, EmptyTabContent } from 'storybook/internal/components';
 import { useChannel, useStorybookApi } from 'storybook/manager-api';
 import { styled } from 'storybook/theming/emotion';
-import { EVENTS } from './events';
-import { type PinsConfig, PROVIDER_NAMES, createIssueContent, createIssueLink } from './issue';
-import { usePin } from './usePin';
+import { Composer } from './Composer';
+import { EVENTS, type StatusPayload } from './events';
+import type { IssueTracker } from './issue';
+import { Note } from './Note';
+import { ThreadList } from './ThreadList';
+import type { ThreadStore } from './threadStore';
+import { useSelectedPin, useThreads } from './usePins';
 
-const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+const Footer = styled.div({ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 15px' });
 
-const Composer = styled.div({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  maxWidth: 640,
-  padding: 15,
-});
-
-const Actions = styled.div({ display: 'flex', flexWrap: 'wrap', gap: 8 });
-
-const Note = styled.p(({ theme }) => ({
-  margin: 0,
-  color: theme.textMutedColor,
-  fontSize: theme.typography.size.s1,
-}));
-
-export function CommentPanel({ issues }: PinsConfig) {
+export function CommentPanel({ tracker, store }: { tracker?: IssueTracker; store: ThreadStore }) {
   const api = useStorybookApi();
-  const { storyId, link } = usePin();
+  const { storyId, token, link, select, clear } = useSelectedPin();
+  const { threads, loading, settled, error } = useThreads(store);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [detached, setDetached] = useState<string[]>([]);
+  const [hasPlaced, setHasPlaced] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const focusRequested = useRef(false);
   const submittedStory = useRef<string | null>(null);
 
-  const comment = drafts[storyId] ?? '';
   const setComment = (text: string) => setDrafts((current) => ({ ...current, [storyId]: text }));
 
   useChannel(
     {
       [EVENTS.PLACED]: () => {
+        setHasPlaced(true);
         focusRequested.current = true;
         // Kept until now, in case the issue page was closed without submitting.
         if (submittedStory.current === storyId) setComment('');
         submittedStory.current = null;
       },
+      [EVENTS.STATUS]: (status: StatusPayload) => setDetached(status.detached),
     },
     [storyId],
   );
@@ -55,88 +48,67 @@ export function CommentPanel({ issues }: PinsConfig) {
     focusRequested.current = document.activeElement !== textarea.current;
   });
 
-  if (!link) {
-    return (
-      <EmptyTabContent
-        title="No pin selected"
-        description="Use the comment button in the toolbar, then click or drag on the story."
-      />
-    );
-  }
-
   // Undefined while the story index loads, which shared links run into.
   const story: ReturnType<typeof api.getCurrentStoryData> | undefined = api.getCurrentStoryData();
   if (!story) return null;
 
-  const content = createIssueContent(comment, `${story.title} / ${story.name}`, link);
-  const issue = issues && createIssueLink(issues, content);
-  const isEmpty = !comment.trim();
+  // A linked pin may turn out to be an existing comment once those are loaded.
+  const isDraft = link && !threads.some((thread) => thread.token === token) && (settled || hasPlaced);
 
   return (
-    <Composer>
-      <Form.Textarea
-        ref={textarea}
-        aria-label="Comment"
-        placeholder="What should change here?"
-        minRows={3}
-        value={comment}
-        onChange={(event) => setComment(event.target.value)}
+    <>
+      {isDraft && (
+        <Composer
+          tracker={tracker}
+          story={`${story.title} / ${story.name}`}
+          pinLink={link}
+          comment={drafts[storyId] ?? ''}
+          textareaRef={textarea}
+          onChange={setComment}
+          onIssueOpened={() => {
+            submittedStory.current = storyId;
+            store.expectNewThread();
+          }}
+        />
+      )}
+      {!isDraft && settled && threads.length === 0 && (
+        <EmptyTabContent
+          title="No comments on this story"
+          description="Use the comment button in the toolbar, then click or drag on the story."
+        />
+      )}
+      <ThreadList
+        threads={threads}
+        selectedToken={token}
+        detached={detached}
+        onSelect={select}
+        onClear={clear}
       />
-      <Actions>
-        {issues && issue && (
-          <IssueButton
-            href={isEmpty ? null : issue.href}
-            onOpen={() => {
-              submittedStory.current = storyId;
-            }}
+      {tracker && (
+        <Footer>
+          <Button
+            padding="small"
+            variant="ghost"
+            ariaLabel="Refresh comments"
+            disabled={loading}
+            onClick={() => void store.refresh()}
           >
-            Create {PROVIDER_NAMES[issues.provider]} issue
-          </IssueButton>
-        )}
-        <CopyButton key={content.body} content={content.body} disabled={isEmpty} />
-      </Actions>
-      {!issues && <Note>Set your repository in .storybook/pins.config.ts to create issues.</Note>}
-      {issue && !issue.bodyIncluded && (
-        <Note role="status">
-          This comment is too long to prefill. Copy it, then paste it into the issue.
-        </Note>
+            <SyncIcon />
+          </Button>
+          <Note role="status">
+            {loading ? 'Loading comments…' : error && `Could not load comments: ${error}.`}
+          </Note>
+        </Footer>
       )}
-      {LOCAL_HOSTS.includes(window.location.hostname) && (
-        <Note>The pin link points to your local Storybook, so others cannot open it.</Note>
-      )}
-    </Composer>
+    </>
   );
 }
 
-/** A real link, so that popup blockers leave it alone. */
-function IssueButton(props: { href: string | null; onOpen: () => void; children: ReactNode }) {
-  if (!props.href) {
-    return (
-      <Button variant="solid" ariaLabel={false} disabled>
-        {props.children}
-      </Button>
-    );
-  }
+export function CommentPanelTitle({ store }: { store: ThreadStore }) {
+  const { threads } = useThreads(store);
   return (
-    <Button variant="solid" ariaLabel={false} asChild>
-      <a href={props.href} target="_blank" rel="noreferrer" onClick={props.onOpen}>
-        {props.children}
-      </a>
-    </Button>
-  );
-}
-
-function CopyButton({ content, disabled }: { content: string; disabled: boolean }) {
-  const { children, buttonProps } = useCopyButton({
-    children: 'Copy as Markdown',
-    childrenOnCopy: 'Copied',
-    content,
-    ariaLabel: false,
-    ariaLabelOnCopy: false,
-  });
-  return (
-    <Button disabled={disabled} {...buttonProps}>
-      {children}
-    </Button>
+    <>
+      Comments {threads.length > 0 && <Badge compact>{threads.length}</Badge>}
+    </>
   );
 }
