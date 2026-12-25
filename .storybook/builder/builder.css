@@ -1,0 +1,187 @@
+.demo-builder {
+  display: grid;
+  grid-template: auto auto 1fr / 200px 1fr 240px;
+  height: 100vh;
+  color: #18181b;
+  background: #f4f4f5;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.demo-builder__header {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #d4d4d8;
+  background: #fff;
+}
+
+.demo-builder__spacer {
+  flex: 1;
+}
+
+.demo-builder__message {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 8px 12px;
+  background: #dcfce7;
+}
+
+.demo-builder__message[role='alert'] {
+  background: #fee2e2;
+}
+
+.demo-builder__side {
+  grid-row: 3;
+  overflow: auto;
+  padding: 12px;
+  background: #fff;
+}
+
+.demo-builder__side h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.demo-builder__palette {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 24px;
+}
+
+.demo-builder__palette button {
+  text-align: left;
+  cursor: grab;
+}
+
+/* Only the builder's own controls: demos on the canvas have to look like the real thing. */
+.demo-builder__header :is(input, select, button, a),
+.demo-builder__side :is(input, select, textarea, button) {
+  box-sizing: border-box;
+  padding: 5px 10px;
+  border: 1px solid #a1a1aa;
+  border-radius: 4px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  text-decoration: none;
+}
+
+.demo-builder__header :disabled,
+.demo-builder__side :disabled {
+  opacity: 0.5;
+}
+
+.demo-builder__header .demo-builder__primary {
+  border-color: #6d28d9;
+  color: #fff;
+  background: #6d28d9;
+}
+
+.demo-builder__layers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-builder__layers .demo-builder__layers {
+  margin-left: 12px;
+}
+
+.demo-builder__side .demo-builder__layers button {
+  overflow: hidden;
+  width: 100%;
+  border-color: transparent;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.demo-builder__side .demo-builder__layers button[aria-pressed='true'] {
+  background: #ede9fe;
+}
+
+.demo-builder__layers small {
+  color: #52525b;
+}
+
+.demo-builder__field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.demo-builder__field--boolean {
+  grid-template-columns: 1fr auto;
+}
+
+.demo-builder__field textarea {
+  field-sizing: content;
+  resize: vertical;
+}
+
+.demo-builder__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 24px;
+}
+
+.demo-builder__scroll {
+  grid-row: 3;
+  overflow: auto;
+  padding: 16px;
+}
+
+.demo-builder__canvas {
+  position: relative;
+  min-height: 100%;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: 0 0 0 1px #d4d4d8;
+}
+
+/* The same space as around a story. */
+.demo-builder__content {
+  box-sizing: border-box;
+  padding: 1rem;
+  font: 16px serif;
+}
+
+.demo-builder__surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.demo-builder__outline,
+.demo-builder__line {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.demo-builder__outline {
+  outline: 1px solid #7c3aed;
+  cursor: grab;
+}
+
+.demo-builder__outline--selected {
+  outline-width: 2px;
+  pointer-events: none;
+}
+
+.demo-builder__line {
+  background: #7c3aed;
+  pointer-events: none;
+}
+
+.demo-builder__empty {
+  display: block;
+  padding: 12px;
+  border: 1px dashed #a1a1aa;
+  color: #52525b;
+  font: 13px/1.4 system-ui, sans-serif;
+  text-align: center;
+}

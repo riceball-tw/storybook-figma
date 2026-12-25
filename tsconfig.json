@@ -7,7 +7,7 @@
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "skipLibCheck": true
   },
   "include": ["src", ".storybook/**/*", "e2e", "scripts", "playwright.config.ts"]
