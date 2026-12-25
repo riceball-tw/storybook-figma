@@ -2,6 +2,7 @@
   "name": "storybook-figma",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.33.0",
   "scripts": {
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
