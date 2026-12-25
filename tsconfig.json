@@ -8,5 +8,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", ".storybook"]
+  "include": ["src", ".storybook/**/*", "e2e", "playwright.config.ts"]
 }

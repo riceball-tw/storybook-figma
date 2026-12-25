@@ -6,9 +6,12 @@
   "scripts": {
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@storybook/icons": "^2.2.0",
     "@storybook/react-vite": "^11.1.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
