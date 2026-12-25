@@ -1,4 +1,4 @@
-import { decodeAnchor } from './anchor';
+import { decodeAnchor } from './anchor.ts';
 
 
 export interface IssueTracker {
@@ -63,7 +63,7 @@ function newIssueUrl({ provider, repository }: IssueTracker, content: Partial<Is
   return `${base}${path}?${params}`;
 }
 
-const PIN_LINK = /[?&]pin=([\w-]+)/g;
+const PIN_LINK = /https?:\/\/[^\s<>]*?[?&]pin=([\w-]+)/g;
 
 const FOOTER = /\n*---\n\*\*[^\n]*\[Open pin in Storybook\]\(<[^\n]*>\)\s*$/;
 
@@ -73,10 +73,16 @@ const FOOTER = /\n*---\n\*\*[^\n]*\[Open pin in Storybook\]\(<[^\n]*>\)\s*$/;
  */
 export function readIssueContent({ title, body }: IssueContent) {
   const text = body.replaceAll('\r\n', '\n');
-  for (const [, token] of text.matchAll(PIN_LINK)) {
+  for (const [link, token] of text.matchAll(PIN_LINK)) {
     const anchor = decodeAnchor(token);
     if (anchor) {
-      return { token, anchor, comment: FOOTER.test(text) ? text.replace(FOOTER, '').trim() : title };
+      return {
+        token,
+        anchor,
+        /** Changed story args, in the format of Storybook's `args` URL param. */
+        args: URL.canParse(link) ? new URL(link).searchParams.get('args') : null,
+        comment: FOOTER.test(text) ? text.replace(FOOTER, '').trim() : title,
+      };
     }
   }
   return null;

@@ -1,5 +1,5 @@
-import type { Anchor } from './anchor';
-import { type IssueTracker, readIssueContent, repositoryUrl } from './issue';
+import type { Anchor } from './anchor.ts';
+import { type IssueTracker, readIssueContent, repositoryUrl } from './issue.ts';
 
 /** An open issue that points at a place in a story. */
 export interface Thread {
@@ -12,9 +12,18 @@ export interface Thread {
   anchor: Anchor;
   /** The `pin` URL param that selects this thread. */
   token: string;
+  args: string | null;
+  /** Whether the author belongs to the project. GitLab does not say, see `fetchMembers`. */
+  fromTeam?: boolean;
 }
 
-type Issue = Pick<Thread, 'id' | 'author' | 'createdAt' | 'replies' | 'url'> & {
+export interface Reply {
+  author: string;
+  text: string;
+  fromTeam?: boolean;
+}
+
+type Issue = Pick<Thread, 'id' | 'author' | 'createdAt' | 'replies' | 'url' | 'fromTeam'> & {
   title: string;
   body: string | null;
 };
@@ -22,37 +31,59 @@ type Issue = Pick<Thread, 'id' | 'author' | 'createdAt' | 'replies' | 'url'> & {
 const PAGE_SIZE = 100;
 const MAX_PAGES = 5;
 
-/** Reads without signing in, which works for public repositories only. */
-export async function fetchThreads(tracker: IssueTracker): Promise<Thread[]> {
-  const threads: Thread[] = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const { issues, isLast } = await fetchPage(tracker, page);
-    for (const { title, body, ...issue } of issues) {
-      const content = readIssueContent({ title, body: body ?? '' });
-      if (content) threads.push({ ...issue, ...content });
-    }
-    if (isLast) break;
-  }
-  return threads;
+/** Without an access token, only public repositories can be read. */
+export async function fetchThreads(tracker: IssueTracker, token?: string): Promise<Thread[]> {
+  const api = projectApi(tracker);
+  const issues =
+    tracker.provider === 'gitlab'
+      ? (await getPages<GitLabIssue>(`${api}/issues?state=opened`, token)).map(fromGitLab)
+      : (await getPages<GitHubIssue>(`${api}/issues?state=open`, token))
+          // GitHub lists pull requests as issues.
+          .filter((issue) => !issue.pull_request)
+          .map(fromGitHub);
+
+  return issues.flatMap(({ title, body, ...issue }) => {
+    const content = readIssueContent({ title, body: body ?? '' });
+    return content ? [{ ...issue, ...content }] : [];
+  });
 }
 
-async function fetchPage({ provider, repository }: IssueTracker, page: number) {
-  const { origin, hostname, pathname } = new URL(repositoryUrl(repository));
-  const paging = `per_page=${PAGE_SIZE}&page=${page}`;
-
-  if (provider === 'gitlab') {
-    const project = encodeURIComponent(pathname.slice(1));
-    const items = await getJson<GitLabIssue[]>(
-      `${origin}/api/v4/projects/${project}/issues?state=opened&${paging}`,
-    );
-    return { issues: items.map(fromGitLab), isLast: items.length < PAGE_SIZE };
+export async function fetchReplies(
+  tracker: IssueTracker,
+  threadId: string,
+  token?: string,
+): Promise<Reply[]> {
+  const issue = `${projectApi(tracker)}/issues/${threadId}`;
+  if (tracker.provider === 'gitlab') {
+    const notes = await getPages<GitLabNote>(`${issue}/notes?sort=asc`, token);
+    return notes
+      .filter((note) => !note.system)
+      .map((note) => ({ author: note.author.username, text: note.body }));
   }
+  const comments = await getPages<GitHubComment>(`${issue}/comments?`, token);
+  return comments.map((comment) => ({
+    author: comment.user?.login ?? 'ghost',
+    text: comment.body,
+    fromTeam: isTeam(comment.author_association),
+  }));
+}
 
+/** Usernames of everyone in a GitLab project, including through its groups. */
+export async function fetchMembers(tracker: IssueTracker, token?: string): Promise<Set<string>> {
+  const members = await getPages<{ username: string }>(
+    `${projectApi(tracker)}/members/all?`,
+    token,
+  );
+  return new Set(members.map((member) => member.username));
+}
+
+function projectApi({ provider, repository }: IssueTracker) {
+  const { origin, hostname, pathname } = new URL(repositoryUrl(repository));
+  if (provider === 'gitlab') {
+    return `${origin}/api/v4/projects/${encodeURIComponent(pathname.slice(1))}`;
+  }
   const api = hostname === 'github.com' ? 'https://api.github.com' : `${origin}/api/v3`;
-  const items = await getJson<GitHubIssue[]>(`${api}/repos${pathname}/issues?state=open&${paging}`);
-  // GitHub lists pull requests as issues.
-  const issues = items.filter((item) => !item.pull_request).map(fromGitHub);
-  return { issues, isLast: items.length < PAGE_SIZE };
+  return `${api}/repos${pathname}`;
 }
 
 interface GitHubIssue {
@@ -64,7 +95,16 @@ interface GitHubIssue {
   created_at: string;
   comments: number;
   pull_request?: unknown;
+  author_association: string;
 }
+
+interface GitHubComment {
+  body: string;
+  user: { login: string } | null;
+  author_association: string;
+}
+
+const isTeam = (association: string) => ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(association);
 
 const fromGitHub = (issue: GitHubIssue): Issue => ({
   id: String(issue.number),
@@ -74,6 +114,7 @@ const fromGitHub = (issue: GitHubIssue): Issue => ({
   author: issue.user?.login ?? 'ghost',
   createdAt: issue.created_at,
   replies: issue.comments,
+  fromTeam: isTeam(issue.author_association),
 });
 
 interface GitLabIssue {
@@ -86,6 +127,13 @@ interface GitLabIssue {
   user_notes_count: number;
 }
 
+interface GitLabNote {
+  body: string;
+  author: { username: string };
+  /** Activity such as "changed the description". */
+  system: boolean;
+}
+
 const fromGitLab = (issue: GitLabIssue): Issue => ({
   id: String(issue.iid),
   title: issue.title,
@@ -96,8 +144,22 @@ const fromGitLab = (issue: GitLabIssue): Issue => ({
   replies: issue.user_notes_count,
 });
 
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, { cache: 'no-store' }).catch(() => {
+async function getPages<T>(url: string, token?: string): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const batch = await getJson<T[]>(`${url}&per_page=${PAGE_SIZE}&page=${page}`, token);
+    items.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return items;
+}
+
+async function getJson<T>(url: string, token?: string): Promise<T> {
+  const response = await fetch(url, {
+    cache: 'no-store',
+    // GitHub and GitLab both accept this for every kind of token.
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  }).catch(() => {
     throw new Error('the server could not be reached');
   });
   if (response.ok) return response.json();

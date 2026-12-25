@@ -6,7 +6,9 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["src", ".storybook/**/*", "e2e", "playwright.config.ts"]
+  "include": ["src", ".storybook/**/*", "e2e", "scripts", "playwright.config.ts"]
 }
