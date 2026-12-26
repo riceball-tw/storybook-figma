@@ -4,7 +4,7 @@
   "description": "Pin comments to stories, saved as GitHub or GitLab issues. No backend needed.",
   "keywords": [
     "storybook-addon",
-    "storybook",
+    "design",
     "comments",
     "feedback",
     "design-review",
@@ -23,7 +23,7 @@
   "exports": {
     "./manager": "./dist/manager.js",
     "./preview": "./dist/preview.js",
-    "./preset": "./dist/preset.js",
+    "./preset": "./preset.js",
     "./package.json": "./package.json"
   },
   "bin": "./bin.js",
@@ -31,6 +31,7 @@
     "bin.js",
     "ci",
     "dist",
+    "preset.js",
     "skills"
   ],
   "scripts": {
@@ -52,6 +53,7 @@
   },
   "storybook": {
     "displayName": "Issue Comments",
-    "supportedFrameworks": ["react", "vue3", "angular", "web-components", "html", "svelte", "preact"]
+    "icon": "https://raw.githubusercontent.com/riceball-tw/storybook-addon-issue-comments/main/.github/assets/icon.png",
+    "supportedFrameworks": ["react", "vue", "angular", "web-components", "html", "svelte", "preact"]
   }
 }
