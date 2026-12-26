@@ -29,6 +29,7 @@
   "bin": "./bin.js",
   "files": [
     "bin.js",
+    "ci",
     "dist",
     "skills"
   ],

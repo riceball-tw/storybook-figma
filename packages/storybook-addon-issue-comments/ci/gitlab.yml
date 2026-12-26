@@ -1,0 +1,23 @@
+# Lets Claude fix comments that mention @claude. See "Fix comments in GitLab CI" in the README of
+# storybook-addon-issue-comments.
+fix-comments:
+  # Playwright takes the screenshots. Its version here and below has to be the same.
+  image: mcr.microsoft.com/playwright:v1.66.1-noble
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "trigger" || $CI_PIPELINE_SOURCE == "schedule"
+  # One at a time, so that two jobs never answer the same comment.
+  resource_group: fix-comments
+  timeout: 1 hour
+  script:
+    # Every comment starts a pipeline. Stop early if this one is not for Claude.
+    - |
+      if [ -n "$TRIGGER_PAYLOAD" ] && ! grep -qi '@claude' "$TRIGGER_PAYLOAD"; then
+        echo "This comment does not mention @claude."
+        exit 0
+      fi
+    # For servers with a certificate of their own.
+    - export NODE_EXTRA_CA_CERTS="$CI_SERVER_TLS_CA_FILE"
+    - npm install --global @anthropic-ai/claude-code playwright@1.66.1
+    # Change this if you use another package manager.
+    - npm ci
+    - npx --no storybook-addon-issue-comments fix

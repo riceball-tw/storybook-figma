@@ -22,6 +22,8 @@ export interface Reply {
   author: string;
   createdAt: string;
   text: string;
+  /** Written by the job that fixes comments. */
+  fromAgent: boolean;
   fromTeam?: boolean;
 }
 
@@ -30,10 +32,19 @@ type Issue = Pick<Thread, 'id' | 'author' | 'createdAt' | 'replies' | 'url' | 'f
   body: string | null;
 };
 
+/** Marks replies of the job that fixes comments. Invisible in GitLab. */
+export const AGENT_MARK = '<!-- storybook-addon-issue-comments -->';
+
+const readReplyText = (body: string) => ({
+  text: body.replace(AGENT_MARK, '').trim(),
+  fromAgent: body.includes(AGENT_MARK),
+});
+
 export const countReplies = (count: number) => `${count} ${count === 1 ? 'reply' : 'replies'}`;
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 5;
+const MAX_MEMBER_PAGES = 200;
 
 /** Without an access token, only public repositories can be read. */
 export async function fetchThreads(tracker: IssueTracker, token?: string): Promise<Thread[]> {
@@ -68,7 +79,7 @@ export async function fetchReplies(
     id: String(comment.id),
     author: comment.user?.login ?? 'ghost',
     createdAt: comment.created_at,
-    text: comment.body,
+    ...readReplyText(comment.body),
     fromTeam: isTeam(comment.author_association),
   }));
 }
@@ -107,7 +118,7 @@ async function fetchGitLabReplies(
         id,
         author: author?.username ?? 'ghost',
         createdAt,
-        text: body,
+        ...readReplyText(body),
       })),
     );
     if (!notes.pageInfo.hasNextPage) break;
@@ -121,11 +132,13 @@ export async function fetchMembers(tracker: IssueTracker, token?: string): Promi
   const members = await getPages<{ username: string }>(
     `${projectApi(tracker)}/members/all?`,
     token,
+    // Includes all members of the groups above, which can be a whole company.
+    MAX_MEMBER_PAGES,
   );
   return new Set(members.map((member) => member.username));
 }
 
-function projectApi({ provider, repository }: IssueTracker) {
+export function projectApi({ provider, repository }: IssueTracker) {
   const { origin, hostname, pathname } = new URL(repositoryUrl(repository));
   if (provider === 'gitlab') {
     return `${origin}/api/v4/projects/${encodeURIComponent(pathname.slice(1))}`;
@@ -208,9 +221,9 @@ const fromGitLab = (issue: GitLabIssue): Issue => ({
   replies: issue.user_notes_count,
 });
 
-async function getPages<T>(url: string, token?: string): Promise<T[]> {
+async function getPages<T>(url: string, token?: string, maxPages = MAX_PAGES): Promise<T[]> {
   const items: T[] = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
+  for (let page = 1; page <= maxPages; page++) {
     const batch = await getJson<T[]>(`${url}&per_page=${PAGE_SIZE}&page=${page}`, token);
     items.push(...batch);
     if (batch.length < PAGE_SIZE) break;

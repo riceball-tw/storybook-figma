@@ -1,53 +1,88 @@
-/** Prints open comments as JSON, for agents. */
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+/** Prints open comments for agents, or fixes them in CI. */
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadMainConfig } from 'storybook/internal/common';
+import { fixComments } from './fix/fix.ts';
 import { type AddonOptions, resolveTracker } from './options.ts';
-import { type StoryIndex, fetchTasks } from './tasks.ts';
+import { readStoryIndex } from './storybook.ts';
+import { fetchTasks } from './tasks.ts';
 import { findToken } from './token.ts';
 
 const NAME = 'storybook-addon-issue-comments';
 
-const USAGE = `Prints open comments from people in the project as JSON.
+const USAGE = `Prints open comments from people in the project as JSON:
 
-  ${NAME} [issue number] [-c <Storybook config directory>]`;
+  ${NAME} [issue number]
+
+Lets Claude fix comments that mention it, in GitLab CI:
+
+  ${NAME} fix
+
+  --mention <word>      The word that asks for a fix (default: @claude)
+  --max-budget <usd>    Limit for each comment (default: 2)
+  --model <model>       Passed to Claude Code
+
+  -c, --config-dir <directory>    Storybook's config (default: .storybook)`;
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    'config-dir': { type: 'string', short: 'c', default: '.storybook' },
+    mention: { type: 'string', default: '@claude' },
+    'max-budget': { type: 'string', default: '2' },
+    model: { type: 'string' },
+    help: { type: 'boolean', short: 'h' },
+  },
+});
 
 try {
-  await main();
+  if (values.help) console.log(USAGE);
+  else if (positionals[0] === 'fix') await fix();
+  else await list(positionals[0]?.replace(/^#/, ''));
 } catch (error) {
-  console.error(`Could not list comments: ${error instanceof Error ? error.message : error}`);
+  console.error(`${NAME}: ${error instanceof Error ? error.message : error}`);
   process.exitCode = 1;
 }
 
-async function main() {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
-    options: {
-      'config-dir': { type: 'string', short: 'c', default: '.storybook' },
-      help: { type: 'boolean', short: 'h' },
-    },
-  });
-  if (values.help) return console.log(USAGE);
-
-  const configDir = resolve(values['config-dir']);
-  const wanted = positionals[0]?.replace(/^#/, '');
-  const tracker = resolveTracker(await readOptions(configDir), configDir);
-  if (!tracker) throw new Error(`set the "repository" option of ${NAME}`);
-
+async function list(wanted?: string) {
+  const { configDir, tracker } = await readConfig();
   const { tasks, skipped } = await fetchTasks(tracker, readStoryIndex(configDir), findToken(tracker));
   if (skipped.length > 0) {
-    const list = skipped.map((id) => `#${id}`).join(', ');
-    console.error(`Skipped comments from outside the project: ${list}`);
+    const numbers = skipped.map((id) => `#${id}`).join(', ');
+    console.error(`Skipped comments from outside the project: ${numbers}`);
   }
   const selected = wanted ? tasks.filter((task) => task.issue === wanted) : tasks;
   if (wanted && selected.length === 0) {
     throw new Error(`#${wanted} is not an open comment from someone in the project`);
   }
   console.log(JSON.stringify(selected, null, 2));
+}
+
+async function fix() {
+  // It switches branches and pushes, which nobody expects in their own checkout.
+  if (!process.env.CI) throw new Error('"fix" is for CI. In Claude Code, use the skill /fix-pins');
+  const { configDir, tracker } = await readConfig();
+  if (tracker.provider !== 'gitlab') throw new Error('"fix" only works with GitLab');
+  const token = process.env.GITLAB_TOKEN;
+  if (!token) throw new Error('set the CI variable GITLAB_TOKEN to a project access token');
+
+  const succeeded = await fixComments({
+    tracker,
+    configDir,
+    token,
+    mention: values.mention,
+    maxBudget: values['max-budget'],
+    model: values.model,
+    targetBranch: process.env.CI_DEFAULT_BRANCH ?? 'main',
+  });
+  if (!succeeded) process.exitCode = 1;
+}
+
+async function readConfig() {
+  const configDir = resolve(values['config-dir']);
+  const tracker = resolveTracker(await readOptions(configDir), configDir);
+  if (!tracker) throw new Error('set the "repository" option of the addon');
+  return { configDir, tracker };
 }
 
 /** The same options as in Storybook. */
@@ -59,20 +94,4 @@ async function readOptions(configDir: string): Promise<AddonOptions> {
     if (name.includes(NAME)) return (typeof addon === 'string' ? undefined : addon.options) ?? {};
   }
   throw new Error(`${NAME} is not in the addons of ${configDir}`);
-}
-
-function readStoryIndex(configDir: string): StoryIndex {
-  const manifest = createRequire(join(configDir, 'main.js')).resolve('storybook/package.json');
-  const { bin } = JSON.parse(readFileSync(manifest, 'utf8'));
-  const storybook = join(dirname(manifest), typeof bin === 'string' ? bin : bin.storybook);
-
-  const directory = mkdtempSync(join(tmpdir(), 'issue-comments-'));
-  try {
-    const file = join(directory, 'index.json');
-    const args = [storybook, 'index', '--quiet', '--config-dir', configDir, '--output-file', file];
-    execFileSync(process.execPath, args, { stdio: 'ignore' });
-    return JSON.parse(readFileSync(file, 'utf8'));
-  } finally {
-    rmSync(directory, { recursive: true });
-  }
 }
