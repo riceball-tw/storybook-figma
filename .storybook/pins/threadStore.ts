@@ -4,6 +4,8 @@ import { type Reply, type Thread, fetchReplies, fetchThreads } from './threads';
 /** GitHub allows 60 anonymous requests per hour, shared by everyone on the same network. */
 const MIN_REFRESH_INTERVAL = 2 * 60_000;
 
+const POPUP_CHECK_INTERVAL = 500;
+
 export interface ThreadState {
   threads: Thread[];
   loading: boolean;
@@ -19,6 +21,9 @@ export function createThreadStore(tracker?: IssueTracker) {
   let state: ThreadState = { threads: [], loading: false, settled: !tracker, error: null };
   let refreshedAt = 0;
   let changeExpected = false;
+  /** The window in which someone submits an issue or a reply. */
+  let popup: Window | null = null;
+  let popupTimer: number | undefined;
   /** Threads are new objects after each refresh, so replies are loaded again then. */
   const replies = new WeakMap<Thread, Promise<Reply[]>>();
   const listeners = new Set<() => void>();
@@ -41,11 +46,27 @@ export function createThreadStore(tracker?: IssueTracker) {
     }
   }
 
-  function onVisibilityChange() {
+  function onReturn() {
     if (document.visibilityState !== 'visible') return;
+    settlePopup();
     if (!changeExpected && Date.now() - refreshedAt < MIN_REFRESH_INTERVAL) return;
     changeExpected = false;
     void refresh();
+  }
+
+  /** Coming back while the popup is open does not count: the change may still follow. */
+  function settlePopup() {
+    if (!popup?.closed) return;
+    window.clearInterval(popupTimer);
+    popup = null;
+    changeExpected = true;
+  }
+
+  function checkPopup() {
+    settlePopup();
+    // GitLab's sign-in page detaches its window, which then only looks closed. In that case,
+    // Storybook gets the focus later.
+    if (!popup && document.hasFocus()) onReturn();
   }
 
   return {
@@ -68,12 +89,17 @@ export function createThreadStore(tracker?: IssueTracker) {
       }
       return loading;
     },
-    /** Someone is about to submit an issue or a reply, so refresh as soon as they come back. */
-    expectChange() {
+    /** Someone is about to submit an issue or a reply, so refresh as soon as they are done. */
+    expectChange(openedPopup: Window | null) {
       changeExpected = true;
+      popup = openedPopup;
+      window.clearInterval(popupTimer);
+      if (popup) popupTimer = window.setInterval(checkPopup, POPUP_CHECK_INTERVAL);
     },
     start() {
-      document.addEventListener('visibilitychange', onVisibilityChange);
+      // A popup leaves Storybook visible, so only the focus tells that someone is back.
+      document.addEventListener('visibilitychange', onReturn);
+      window.addEventListener('focus', onReturn);
       void refresh();
     },
   };

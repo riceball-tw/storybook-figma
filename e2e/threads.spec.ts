@@ -105,31 +105,79 @@ test('a new pin can be placed on top of an existing one', async ({ canvas, page 
   await expect(page.getByRole('textbox', { name: 'Comment' })).toBeFocused();
 });
 
-test('a submitted issue replaces the draft on return', async ({ canvas, page }) => {
-  const issues: FakeIssue[] = [];
-  await useTracker(page, GITHUB, issues);
+/** Drops a pin, writes a comment, and returns the link that leads to the issue page. */
+async function writeComment(canvas: Canvas) {
   await canvas.open(CARD);
   const save = await boxOf(canvas.saveButton);
   await canvas.dropPin(save.x + 10, save.y + 5);
-  await page.getByRole('textbox', { name: 'Comment' }).fill('Too tight');
+  await canvas.page.getByRole('textbox', { name: 'Comment' }).fill('Too tight');
+  return canvas.page.getByRole('link', { name: 'Create GitHub issue' });
+}
 
-  const popup = page.waitForEvent('popup');
-  await page.getByRole('link', { name: 'Create GitHub issue' }).click();
-  const issuePage = await popup;
+/** What GitHub does when someone submits the prefilled page. */
+async function submitIssue(issuePage: Page, issues: FakeIssue[]) {
   await issuePage.waitForURL(/\/issues\/new/);
   const submitted = new URL(issuePage.url()).searchParams;
   issues.push({ number: 7, title: submitted.get('title')!, body: submitted.get('body') });
-  await issuePage.close();
-  // Headless tabs always count as visible, so announce the return.
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
 
+async function expectSubmitted(canvas: Canvas) {
   await expect(canvas.pin).toHaveText(['7']);
-  await expect(list(page).getByRole('button', { name: 'Too tight' })).toHaveAttribute(
+  await expect(list(canvas.page).getByRole('button', { name: 'Too tight' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(page.getByRole('textbox', { name: 'Comment' })).toHaveCount(0);
+  await expect(canvas.page.getByRole('textbox', { name: 'Comment' })).toHaveCount(0);
+}
+
+test('a submitted issue replaces the draft once the popup closes', async ({ canvas, page }) => {
+  const issues: FakeIssue[] = [];
+  await useTracker(page, GITHUB, issues);
+  const link = await writeComment(canvas);
+
+  const popup = page.waitForEvent('popup');
+  await link.click();
+  const issuePage = await popup;
+  await issuePage.waitForURL(/\/issues\/new/);
+  // Narrower than the 1280 of a tab, and unable to navigate Storybook.
+  expect(await issuePage.evaluate(() => [window.innerWidth, window.opener])).toEqual([760, null]);
+
+  // Coming back too early changes nothing.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('button', { name: 'Refresh comments' })).toBeEnabled();
+  await expect(canvas.pin).toHaveText(['']);
+
+  await submitIssue(issuePage, issues);
+  await issuePage.close();
+  await expectSubmitted(canvas);
 });
+
+for (const reason of ['is asked for', 'replaces a blocked popup']) {
+  test(`a tab that ${reason} works as well`, async ({ canvas, page, context }) => {
+    const issues: FakeIssue[] = [];
+    await useTracker(page, GITHUB, issues);
+    const link = await writeComment(canvas);
+
+    const tab = context.waitForEvent('page');
+    if (reason === 'is asked for') {
+      await link.click({ modifiers: ['ControlOrMeta'] });
+    } else {
+      await page.evaluate(() => {
+        window.open = () => null;
+      });
+      await link.click();
+    }
+    const issuePage = await tab;
+    await issuePage.waitForURL(/\/issues\/new/);
+    expect(await issuePage.evaluate(() => window.innerWidth)).toBe(1280);
+
+    await submitIssue(issuePage, issues);
+    await issuePage.close();
+    // Headless tabs always count as visible, so announce the return.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expectSubmitted(canvas);
+  });
+}
 
 test('markup in issues is shown as text', async ({ canvas, page }) => {
   const markup = '<img src=x onerror="window.hacked = true"> **bold**';

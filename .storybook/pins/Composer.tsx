@@ -4,6 +4,7 @@ import { Button, Form, useCopyButton } from 'storybook/internal/components';
 import { styled } from 'storybook/theming/emotion';
 import { type IssueTracker, PROVIDER_NAMES, createIssueContent, createIssueLink } from './issue';
 import { Note } from './Note';
+import { openInPopup } from './popup';
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -25,7 +26,8 @@ interface ComposerProps {
   comment: string;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   onChange: (comment: string) => void;
-  onIssueOpened: () => void;
+  /** `popup` is null if the issue page opens in a tab. */
+  onIssueOpened: (popup: Window | null) => void;
 }
 
 export function Composer(props: ComposerProps) {
@@ -65,8 +67,14 @@ export function Composer(props: ComposerProps) {
   );
 }
 
-/** A real link, so that popup blockers leave it alone. */
-function IssueButton(props: { href: string | null; onOpen: () => void; children: ReactNode }) {
+interface IssueButtonProps {
+  href: string | null;
+  onOpen: (popup: Window | null) => void;
+  children: ReactNode;
+}
+
+/** A real link, so that it also works where popups are blocked. */
+function IssueButton(props: IssueButtonProps) {
   if (!props.href) {
     return (
       <Button variant="solid" ariaLabel={false} disabled>
@@ -76,7 +84,12 @@ function IssueButton(props: { href: string | null; onOpen: () => void; children:
   }
   return (
     <Button variant="solid" ariaLabel={false} asChild>
-      <a href={props.href} target="_blank" rel="noreferrer" onClick={props.onOpen}>
+      <a
+        href={props.href}
+        target="_blank"
+        rel="noreferrer"
+        onClick={(event) => props.onOpen(openInPopup(event))}
+      >
         {props.children}
       </a>
     </Button>

@@ -65,9 +65,9 @@ export function CommentPanel({ tracker, store }: { tracker?: IssueTracker; store
           comment={drafts[storyId] ?? ''}
           textareaRef={textarea}
           onChange={setComment}
-          onIssueOpened={() => {
+          onIssueOpened={(popup) => {
             submittedStory.current = storyId;
-            store.expectChange();
+            store.expectChange(popup);
           }}
         />
       )}

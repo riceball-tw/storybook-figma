@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { styled } from 'storybook/theming/emotion';
 import { type IssueTracker, PROVIDER_NAMES } from './issue';
 import { Note } from './Note';
+import { openInPopup } from './popup';
 import type { ThreadStore } from './threadStore';
 import type { Reply, Thread } from './threads';
 
@@ -75,7 +76,12 @@ export function Replies({ thread, tracker, store }: RepliesProps) {
         !replies && <Note>Loading replies…</Note>
       )}
       <Note>
-        <a href={thread.url} target="_blank" rel="noreferrer" onClick={store.expectChange}>
+        <a
+          href={thread.url}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => store.expectChange(openInPopup(event))}
+        >
           Reply on {PROVIDER_NAMES[tracker.provider]}
         </a>
       </Note>

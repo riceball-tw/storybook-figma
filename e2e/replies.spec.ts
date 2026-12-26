@@ -64,10 +64,9 @@ test('a new reply shows up on return', async ({ canvas, page }) => {
 
   const popup = page.waitForEvent('popup');
   await page.getByRole('link', { name: 'Reply on GitHub' }).click();
-  await (await popup).close();
+  const issuePage = await popup;
   issue.replies!.push({ author: 'alice', text: 'Done' });
-  // Headless tabs always count as visible, so announce the return.
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await issuePage.close();
 
   await expect(replies(page).last()).toContainText('Done');
   await expect(canvas.pin).toHaveAttribute('data-replies', '2');
