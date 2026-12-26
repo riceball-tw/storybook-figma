@@ -6,7 +6,7 @@ const config: StorybookConfig = {
   addons: [
     {
       name: 'storybook-addon-issue-comments',
-      options: { repository: 'https://github.com/riceball-tw/storybook-figma' },
+      options: { repository: 'https://github.com/riceball-tw/storybook-addon-issue-comments' },
     },
   ],
 };

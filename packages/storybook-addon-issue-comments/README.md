@@ -7,7 +7,7 @@ no backend to run, and it works in a published, static Storybook.
 - **See open comments on the story**, with their replies. Closing the issue removes the pin.
 - **Let an agent fix them.** From your terminal, or by mentioning `@claude` in a comment (GitLab).
 
-[See it live](https://riceball-tw.github.io/storybook-figma/)
+[See it live](https://riceball-tw.github.io/storybook-addon-issue-comments/)
 
 ## Setup
 

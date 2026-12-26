@@ -11,12 +11,12 @@
     "github-issues",
     "gitlab-issues"
   ],
-  "homepage": "https://github.com/riceball-tw/storybook-figma/tree/main/packages/storybook-addon-issue-comments",
+  "homepage": "https://github.com/riceball-tw/storybook-addon-issue-comments/tree/main/packages/storybook-addon-issue-comments",
   "license": "MIT",
   "author": "riceball-tw",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/riceball-tw/storybook-figma.git",
+    "url": "git+https://github.com/riceball-tw/storybook-addon-issue-comments.git",
     "directory": "packages/storybook-addon-issue-comments"
   },
   "type": "module",
