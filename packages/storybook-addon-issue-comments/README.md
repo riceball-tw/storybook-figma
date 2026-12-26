@@ -78,7 +78,9 @@ cp -R node_modules/storybook-addon-issue-comments/skills/fix-pins .claude/skills
 `GITHUB_TOKEN` or `GITLAB_TOKEN`. Only your own machine can see them, and the token stays out of the
 browser.
 
-**In a published Storybook**, comments cannot be read live, but a build can save them:
+**In a published Storybook**, the browser has no access to a private repository. Instead,
+`storybook build` can fetch the open comments and save them as files in the site. They are as recent
+as the last build:
 
 ```ts
 options: { publishComments: true }
