@@ -3,6 +3,8 @@
 Pin comments to your stories, like in Figma. Every comment is a GitHub or GitLab issue, so there is
 no backend to run, and it works in a published, static Storybook.
 
+[![A pin is dropped on a button in Storybook, becomes a GitHub issue, and the button gets fixed](https://raw.githubusercontent.com/riceball-tw/storybook-addon-issue-comments/main/.github/assets/demo.gif)](https://github.com/riceball-tw/storybook-addon-issue-comments/blob/main/.github/assets/demo.mp4)
+
 - **Pin a point or drag a section.** Each one has its own link to share.
 - **See open comments on the story**, with their replies. Closing the issue removes the pin.
 - **Let an agent fix them.** From your terminal, or by mentioning `@claude` in a comment (GitLab).
