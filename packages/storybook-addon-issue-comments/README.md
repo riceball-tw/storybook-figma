@@ -5,7 +5,7 @@ no backend to run, and it works in a published, static Storybook.
 
 - **Pin a point or drag a section.** Each one has its own link to share.
 - **See open comments on the story**, with their replies. Closing the issue removes the pin.
-- **Let an agent fix them.** A command prints the comments with the source files they are about.
+- **Let an agent fix them.** From your terminal, or by mentioning `@claude` in a comment (GitLab).
 
 [See it live](https://riceball-tw.github.io/storybook-figma/)
 
@@ -71,6 +71,58 @@ project, then type `/fix-pins`:
 mkdir -p .claude/skills
 cp -R node_modules/storybook-addon-issue-comments/skills/fix-pins .claude/skills/
 ```
+
+## Fix comments in GitLab CI
+
+Write `@claude` in a comment or a reply, such as "@claude make this blue". A CI job then lets Claude
+change the code, opens a merge request with screenshots from before and after, and replies next to
+the pin. Mention it again to continue: "@claude a bit darker" adds to the same merge request.
+
+A person reviews and merges. Merging closes the issue, which removes the pin.
+
+### Setup
+
+1. Copy the job into your `.gitlab-ci.yml`. It assumes npm, so change that line if needed:
+
+   ```sh
+   cat node_modules/storybook-addon-issue-comments/ci/gitlab.yml >> .gitlab-ci.yml
+   ```
+
+2. Add two variables in **Settings > CI/CD > Variables**. Make both **masked** and **protected**.
+   Without the latter, code in any branch can read them:
+
+   | Variable | |
+   | --- | --- |
+   | `GITLAB_TOKEN` | A project access token with the role Developer and the scope `api`. |
+   | `ANTHROPIC_API_KEY` | From the Claude Console. For Amazon Bedrock or Google Cloud, see [Claude Code's documentation](https://code.claude.com/docs/en/gitlab-ci-cd). |
+
+3. Add a trigger token in **Settings > CI/CD > Pipeline trigger tokens**.
+4. Add a webhook in **Settings > Webhooks** for **Comments** and **Issues events**. Use the ID of the
+   project, its default branch and the trigger token:
+
+   ```
+   https://gitlab.example.com/api/v4/projects/<id>/ref/main/trigger/pipeline?token=<trigger token>
+   ```
+
+Every comment in the project starts a pipeline, which ends early if it does not mention `@claude`.
+Jobs without `rules` run in it as well. To keep them out, give them
+`rules: [{ if: $CI_PIPELINE_SOURCE != "trigger" }]`.
+
+### On your own server
+
+- **GitLab blocks webhooks to itself by default.** An administrator can allow them in
+  **Admin > Settings > Network > Outbound requests**. If that is not possible, skip steps 3 and 4,
+  and add a pipeline schedule for the default branch instead. It looks for new mentions each time.
+- **The runner has to reach Claude**, directly or through a proxy: set `HTTPS_PROXY`, and add your
+  GitLab server to `NO_PROXY`. The job also downloads a Docker image and npm packages.
+- **Code leaves your network.** Claude gets the comments and the files it reads.
+
+### Limits
+
+- Everyone who is a member of the project can start it, whatever their role. Each comment may cost up
+  to $2, or what you set with `--max-budget`.
+- Claude can edit files, but not run commands. It has no access to GitLab, and changes to CI,
+  dependencies, config files and hidden files are refused. Your tests run in the merge request.
 
 ## Private repositories
 

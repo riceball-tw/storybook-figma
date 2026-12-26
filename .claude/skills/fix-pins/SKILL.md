@@ -39,7 +39,8 @@ Skip a pin, and tell the user why, if
 - the comment does not say what to change (ask the user what was meant),
 - `story` is null, because the story was renamed or removed,
 - an open pull request already covers it: `gh pr list --head pin/12` or
-  `glab mr list --source-branch pin/12`.
+  `glab mr list --source-branch pin/12`. If a reply asks for more since then, continue that branch
+  and pull request instead of starting new ones.
 
 ## 3. Fix one pin at a time
 
