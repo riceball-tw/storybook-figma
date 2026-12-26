@@ -4,15 +4,15 @@
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "scripts": {
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build",
+    "storybook": "pnpm build:addon && storybook dev -p 6006",
+    "build-storybook": "pnpm build:addon && storybook build",
+    "build:addon": "pnpm --filter storybook-addon-issue-comments build",
     "typecheck": "tsc",
     "test:e2e": "playwright test",
-    "pins": "node scripts/pins.ts"
+    "pins": "storybook-addon-issue-comments"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "@storybook/icons": "^2.2.0",
     "@storybook/react-vite": "^11.1.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
@@ -20,6 +20,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "storybook": "^11.1.0",
+    "storybook-addon-issue-comments": "workspace:*",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

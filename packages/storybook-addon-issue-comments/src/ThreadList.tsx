@@ -1,11 +1,11 @@
 // Storybook compiles manager files with classic JSX, which needs React in scope.
 import React, { useEffect, useRef } from 'react';
-import { styled } from 'storybook/theming/emotion';
-import type { IssueTracker } from './issue';
-import { Note } from './Note';
-import { Replies } from './Replies';
-import type { ThreadStore } from './threadStore';
-import { type Thread, countReplies } from './threads';
+import { styled } from './styled.ts';
+import type { IssueTracker } from './issue.ts';
+import { Note } from './Note.ts';
+import { Replies } from './Replies.tsx';
+import type { ThreadStore } from './threadStore.ts';
+import { type Thread, countReplies } from './threads.ts';
 
 const List = styled.ul({ listStyle: 'none', margin: 0, padding: 0 });
 

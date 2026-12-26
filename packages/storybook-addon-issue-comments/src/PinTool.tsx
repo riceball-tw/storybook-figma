@@ -8,7 +8,7 @@ import {
 } from '@storybook/icons';
 // Storybook compiles manager files with classic JSX, which needs React in scope.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, ToggleButton, useCopyButton } from 'storybook/internal/components';
+import { Button, ToggleButton } from 'storybook/internal/components';
 import { useChannel, useStorybookApi } from 'storybook/manager-api';
 import {
   type CanvasPin,
@@ -18,10 +18,11 @@ import {
   type SelectedPayload,
   type StatusPayload,
   type SyncPayload,
-} from './events';
-import type { ThreadStore } from './threadStore';
-import { countReplies } from './threads';
-import { useSelectedPin, useThreads } from './usePins';
+} from './events.ts';
+import type { ThreadStore } from './threadStore.ts';
+import { countReplies } from './threads.ts';
+import { useCopy } from './useCopy.ts';
+import { useSelectedPin, useThreads } from './usePins.ts';
 
 const SHORTCUT = ['alt', 'C'];
 
@@ -160,16 +161,10 @@ export function PinTool({ addonId, panelId, store }: PinToolProps) {
 }
 
 function CopyPinLink({ href }: { href: string }) {
-  const { children, buttonProps } = useCopyButton({
-    children: 'Copy pin link',
-    childrenOnCopy: 'Copied',
-    content: href,
-    ariaLabel: false,
-    ariaLabelOnCopy: false,
-  });
+  const { copied, copy } = useCopy(href);
   return (
-    <Button padding="small" variant="ghost" {...buttonProps}>
-      <LinkIcon /> {children}
+    <Button padding="small" variant="ghost" ariaLabel={false} onClick={copy}>
+      <LinkIcon /> {copied ? 'Copied' : 'Copy pin link'}
     </Button>
   );
 }

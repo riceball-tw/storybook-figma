@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useStorybookApi, useStorybookState } from 'storybook/manager-api';
-import { type Placement, decodeAnchor, encodeAnchor } from './anchor';
-import type { ThreadStore } from './threadStore';
+import { type Placement, decodeAnchor, encodeAnchor } from './anchor.ts';
+import type { ThreadStore } from './threadStore.ts';
 
 const PIN_PARAM = 'pin';
 

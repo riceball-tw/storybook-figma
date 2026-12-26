@@ -1,5 +1,5 @@
-import type { IssueTracker } from './issue';
-import { type Reply, type Thread, fetchReplies, fetchThreads } from './threads';
+import type { IssueTracker } from './issue.ts';
+import { type Reply, type Thread, fetchReplies, fetchThreads } from './threads.ts';
 
 /** GitHub allows 60 anonymous requests per hour, shared by everyone on the same network. */
 const MIN_REFRESH_INTERVAL = 2 * 60_000;

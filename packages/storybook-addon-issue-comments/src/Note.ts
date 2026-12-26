@@ -1,4 +1,4 @@
-import { styled } from 'storybook/theming/emotion';
+import { styled } from './styled.ts';
 
 export const Note = styled.p(({ theme }) => ({
   margin: 0,

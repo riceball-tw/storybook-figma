@@ -1,10 +1,11 @@
 // Storybook compiles manager files with classic JSX, which needs React in scope.
 import React, { type ReactNode, type RefObject } from 'react';
-import { Button, Form, useCopyButton } from 'storybook/internal/components';
-import { styled } from 'storybook/theming/emotion';
-import { type IssueTracker, PROVIDER_NAMES, createIssueContent, createIssueLink } from './issue';
-import { Note } from './Note';
-import { openInPopup } from './popup';
+import { Button, Form } from 'storybook/internal/components';
+import { styled } from './styled.ts';
+import { type IssueTracker, PROVIDER_NAMES, createIssueContent, createIssueLink } from './issue.ts';
+import { Note } from './Note.ts';
+import { openInPopup } from './popup.ts';
+import { useCopy } from './useCopy.ts';
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -54,7 +55,11 @@ export function Composer(props: ComposerProps) {
         )}
         <CopyButton key={content.body} content={content.body} disabled={isEmpty} />
       </Actions>
-      {!tracker && <Note>Set your repository in .storybook/pins.config.ts to create issues.</Note>}
+      {!tracker && (
+        <Note>
+          To create issues, set the repository option of storybook-addon-issue-comments.
+        </Note>
+      )}
       {issue && !issue.bodyIncluded && (
         <Note role="status">
           This comment is too long to prefill. Copy it, then paste it into the issue.
@@ -97,16 +102,10 @@ function IssueButton(props: IssueButtonProps) {
 }
 
 function CopyButton({ content, disabled }: { content: string; disabled: boolean }) {
-  const { children, buttonProps } = useCopyButton({
-    children: 'Copy as Markdown',
-    childrenOnCopy: 'Copied',
-    content,
-    ariaLabel: false,
-    ariaLabelOnCopy: false,
-  });
+  const { copied, copy } = useCopy(content);
   return (
-    <Button disabled={disabled} {...buttonProps}>
-      {children}
+    <Button disabled={disabled} ariaLabel={false} onClick={copy}>
+      {copied ? 'Copied' : 'Copy as Markdown'}
     </Button>
   );
 }

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { IssueTracker } from '../.storybook/pins/issue';
+import type { IssueTracker } from '../packages/storybook-addon-issue-comments/src/issue.ts';
 
 export const GITHUB: IssueTracker = {
   provider: 'github',
@@ -35,7 +35,7 @@ export const pinIssue = (number: number, comment: string, token: string): FakeIs
  */
 export async function useTracker(page: Page, tracker: IssueTracker, issues: FakeIssue[] = []) {
   await page.addInitScript((value) => {
-    window.E2E_ISSUES = value;
+    window.ISSUE_COMMENTS = { tracker: value };
   }, tracker);
 
   const context = page.context();

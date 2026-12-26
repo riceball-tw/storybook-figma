@@ -7,11 +7,6 @@ export interface IssueTracker {
   repository: string;
 }
 
-export interface PinsConfig {
-  /** Where comments are created. Without it, comments can only be copied. */
-  issues?: IssueTracker;
-}
-
 export interface IssueContent {
   title: string;
   body: string;

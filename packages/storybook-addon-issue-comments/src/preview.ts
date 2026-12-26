@@ -5,8 +5,8 @@ import {
   type SelectedPayload,
   type StatusPayload,
   type SyncPayload,
-} from './events';
-import { createOverlay } from './overlay';
+} from './events.ts';
+import { createOverlay } from './overlay.ts';
 
 addons.ready().then((channel) => {
   const overlay = createOverlay({

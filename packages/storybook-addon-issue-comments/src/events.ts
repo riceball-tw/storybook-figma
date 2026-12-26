@@ -1,16 +1,16 @@
-import type { Anchor, Placement } from './anchor';
+import type { Anchor, Placement } from './anchor.ts';
 
 /** Channel messages between the toolbar and panel (manager) and the canvas (preview). */
 export const EVENTS = {
   /** preview -> manager: overlay loaded, send me the current state */
-  READY: 'pins/ready',
+  READY: 'issue-comments/ready',
   /** manager -> preview */
-  SYNC: 'pins/sync',
+  SYNC: 'issue-comments/sync',
   /** preview -> manager */
-  PLACED: 'pins/placed',
-  CANCELLED: 'pins/cancelled',
-  SELECTED: 'pins/selected',
-  STATUS: 'pins/status',
+  PLACED: 'issue-comments/placed',
+  CANCELLED: 'issue-comments/cancelled',
+  SELECTED: 'issue-comments/selected',
+  STATUS: 'issue-comments/status',
 } as const;
 
 /** Id of the pin that has no issue yet. */

@@ -14,6 +14,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: [
+      'pnpm build:addon',
       `storybook build --quiet -c e2e/storybook -o ${OUTPUT}`,
       `vite preview --outDir ${OUTPUT} --base /repo/ --port ${PORT} --strictPort`,
     ].join(' && '),

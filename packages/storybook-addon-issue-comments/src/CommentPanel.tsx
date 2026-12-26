@@ -3,14 +3,14 @@ import { SyncIcon } from '@storybook/icons';
 import React, { useEffect, useRef, useState } from 'react';
 import { Badge, Button, EmptyTabContent } from 'storybook/internal/components';
 import { useChannel, useStorybookApi } from 'storybook/manager-api';
-import { styled } from 'storybook/theming/emotion';
-import { Composer } from './Composer';
-import { EVENTS, type StatusPayload } from './events';
-import type { IssueTracker } from './issue';
-import { Note } from './Note';
-import { ThreadList } from './ThreadList';
-import type { ThreadStore } from './threadStore';
-import { useSelectedPin, useThreads } from './usePins';
+import { styled } from './styled.ts';
+import { Composer } from './Composer.tsx';
+import { EVENTS, type StatusPayload } from './events.ts';
+import type { IssueTracker } from './issue.ts';
+import { Note } from './Note.ts';
+import { ThreadList } from './ThreadList.tsx';
+import type { ThreadStore } from './threadStore.ts';
+import { useSelectedPin, useThreads } from './usePins.ts';
 
 const Footer = styled.div({ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 15px' });
 

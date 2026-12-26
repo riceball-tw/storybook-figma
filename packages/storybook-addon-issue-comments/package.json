@@ -1,0 +1,55 @@
+{
+  "name": "storybook-addon-issue-comments",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pin comments to stories, saved as GitHub or GitLab issues. No backend needed.",
+  "keywords": [
+    "storybook-addon",
+    "storybook",
+    "comments",
+    "feedback",
+    "design-review",
+    "github-issues",
+    "gitlab-issues"
+  ],
+  "homepage": "https://github.com/riceball-tw/storybook-figma/tree/main/packages/storybook-addon-issue-comments",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/riceball-tw/storybook-figma.git",
+    "directory": "packages/storybook-addon-issue-comments"
+  },
+  "type": "module",
+  "exports": {
+    "./manager": "./dist/manager.js",
+    "./preview": "./dist/preview.js",
+    "./preset": "./dist/preset.js",
+    "./package.json": "./package.json"
+  },
+  "bin": "./bin.js",
+  "files": [
+    "bin.js",
+    "dist",
+    "skills"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "prepare": "tsc"
+  },
+  "dependencies": {
+    "@storybook/icons": "^2.0.0"
+  },
+  "peerDependencies": {
+    "storybook": "^10.2.0 || ^11.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "storybook": "^11.1.0",
+    "typescript": "^7.1.2"
+  },
+  "storybook": {
+    "displayName": "Issue Comments",
+    "supportedFrameworks": ["react", "vue3", "angular", "web-components", "html", "svelte", "preact"]
+  }
+}

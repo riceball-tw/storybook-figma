@@ -1,4 +1,4 @@
-import type { Placement } from './anchor';
+import type { Placement } from './anchor.ts';
 
 export interface Box {
   left: number;

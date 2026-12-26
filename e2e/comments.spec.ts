@@ -93,7 +93,7 @@ test('without a tracker, comments can still be copied', async ({ canvas, page })
   await page.getByRole('tab', { name: 'Comments' }).click();
   await commentBox(page).fill('Too tight');
 
-  await expect(page.getByText('.storybook/pins.config.ts')).toBeVisible();
+  await expect(page.getByText('set the repository option')).toBeVisible();
   await expect(page.getByText(/^Create .* issue$/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Copy as Markdown' })).toBeEnabled();
 });

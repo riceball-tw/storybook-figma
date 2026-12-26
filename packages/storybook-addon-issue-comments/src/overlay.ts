@@ -1,5 +1,5 @@
-import type { Placement } from './anchor';
-import { type CanvasPin, DRAFT_ID, type SyncPayload } from './events';
+import type { Placement } from './anchor.ts';
+import { type CanvasPin, DRAFT_ID, type SyncPayload } from './events.ts';
 import {
   type Box,
   createPin,
@@ -8,7 +8,7 @@ import {
   elementForBox,
   findElement,
   toBox,
-} from './locate';
+} from './locate.ts';
 
 /** Pointer travel, in px, that turns a click into a dragged section. */
 const DRAG_THRESHOLD = 6;

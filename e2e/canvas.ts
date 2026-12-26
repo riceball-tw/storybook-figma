@@ -1,5 +1,5 @@
 import { type FrameLocator, type Locator, type Page, test as base, expect } from '@playwright/test';
-import { type Anchor, decodeAnchor, encodeAnchor } from '../.storybook/pins/anchor';
+import { type Anchor, decodeAnchor, encodeAnchor } from '../packages/storybook-addon-issue-comments/src/anchor.ts';
 
 export { expect };
 
@@ -75,6 +75,10 @@ export const test = base.extend<{ canvas: Canvas }>({
     page.on('console', (message) => {
       const isNetworkError = message.text().startsWith('Failed to load resource');
       if (message.type() === 'error' && !isNetworkError) errors.push(message.text());
+    });
+    // Without a repository, unless a test sets one with `useTracker`.
+    await page.addInitScript(() => {
+      window.ISSUE_COMMENTS = {};
     });
     await use(new Canvas(page));
     expect(errors, 'page errors').toEqual([]);

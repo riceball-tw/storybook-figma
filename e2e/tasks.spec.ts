@@ -1,6 +1,9 @@
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { type Server, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { type StoryIndex, fetchTasks } from '../.storybook/pins/tasks';
+import { promisify } from 'node:util';
+import { type StoryIndex, fetchTasks } from '../packages/storybook-addon-issue-comments/src/tasks.ts';
 import { CARD, expect, pinOn, test } from './canvas';
 
 const INDEX: StoryIndex = {
@@ -141,4 +144,37 @@ test('a task leads to the code and back to the pin', async ({ canvas }) => {
 
   await canvas.goto(tasks[0].path);
   await expect(canvas.pin).toBeVisible();
+});
+
+test('the command reads the options and stories of a Storybook', async () => {
+  responses['/api/v3/repos/org/repo/issues'] = [
+    {
+      number: 1,
+      title: 'Title',
+      body: body('Too tight', pinOn(SAVE)),
+      html_url: '',
+      user: { login: 'alice' },
+      created_at: '',
+      comments: 0,
+      author_association: 'OWNER',
+    },
+  ];
+  const run = (issue: string) =>
+    promisify(execFile)('storybook-addon-issue-comments', [issue, '-c', 'e2e/storybook'], {
+      env: { ...process.env, E2E_REPOSITORY: `${origin}/org/repo`, GITHUB_TOKEN: 'secret' },
+    });
+
+  const { stdout } = await run('#1');
+  expect(JSON.parse(stdout)).toMatchObject([
+    { issue: '1', comment: 'Too tight', story: { file: './e2e/storybook/fixture.stories.tsx' } },
+  ]);
+  expect(tokens).toEqual(new Set(['Bearer secret']));
+  await expect(run('2')).rejects.toThrow('#2 is not an open comment from someone in the project');
+});
+
+test('this project uses the skill that ships with the addon', async () => {
+  const file = 'skills/fix-pins/SKILL.md';
+  expect(await readFile(`.claude/${file}`, 'utf8')).toBe(
+    await readFile(`packages/storybook-addon-issue-comments/${file}`, 'utf8'),
+  );
 });
