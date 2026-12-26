@@ -1,5 +1,5 @@
 // Storybook compiles manager files with classic JSX, which needs React in scope.
-import React, { type ReactNode, type RefObject } from 'react';
+import React, { type ReactNode, type RefObject, useState } from 'react';
 import { Button, Form } from 'storybook/internal/components';
 import { styled } from './styled.ts';
 import { type IssueTracker, PROVIDER_NAMES, createIssueContent, createIssueLink } from './issue.ts';
@@ -21,6 +21,8 @@ const Actions = styled.div({ display: 'flex', flexWrap: 'wrap', gap: 8 });
 
 interface ComposerProps {
   tracker?: IssueTracker;
+  /** Comments only show up after the next build. */
+  isDelayed: boolean;
   /** Name of the story, as shown in the issue. */
   story: string;
   pinLink: string;
@@ -36,6 +38,7 @@ export function Composer(props: ComposerProps) {
   const content = createIssueContent(comment, props.story, props.pinLink);
   const issue = tracker && createIssueLink(tracker, content);
   const isEmpty = !comment.trim();
+  const [wasOpened, setWasOpened] = useState(false);
 
   return (
     <Layout>
@@ -49,7 +52,13 @@ export function Composer(props: ComposerProps) {
       />
       <Actions>
         {tracker && issue && (
-          <IssueButton href={isEmpty ? null : issue.href} onOpen={props.onIssueOpened}>
+          <IssueButton
+            href={isEmpty ? null : issue.href}
+            onOpen={(popup) => {
+              setWasOpened(true);
+              props.onIssueOpened(popup);
+            }}
+          >
             Create {PROVIDER_NAMES[tracker.provider]} issue
           </IssueButton>
         )}
@@ -63,6 +72,11 @@ export function Composer(props: ComposerProps) {
       {issue && !issue.bodyIncluded && (
         <Note role="status">
           This comment is too long to prefill. Copy it, then paste it into the issue.
+        </Note>
+      )}
+      {props.isDelayed && wasOpened && (
+        <Note role="status">
+          Once submitted, the comment shows up here after the next build of this Storybook.
         </Note>
       )}
       {LOCAL_HOSTS.includes(window.location.hostname) && (

@@ -4,6 +4,8 @@ import type { IssueTracker } from './issue.ts';
 export interface Settings {
   /** Without it, comments can only be copied. */
   tracker?: IssueTracker;
+  /** Storybook serves the comments itself, see `source.ts`. */
+  hasFiles?: boolean;
 }
 
 declare global {

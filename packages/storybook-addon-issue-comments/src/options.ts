@@ -7,6 +7,11 @@ export interface AddonOptions {
   repository?: string;
   /** Only needed if the address does not tell, as with some self-hosted servers. */
   provider?: IssueTracker['provider'];
+  /**
+   * Save the comments in the build, to show those of a private repository. Everyone who can open
+   * the published Storybook can read them.
+   */
+  publishComments?: boolean;
 }
 
 /** Undefined if nothing is set and git does not know either. */

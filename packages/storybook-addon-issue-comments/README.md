@@ -40,6 +40,7 @@ addons: [
 | --- | --- |
 | `repository` | Web address of the repository. Self-hosted servers work too. |
 | `provider` | `'github'` or `'gitlab'`. Only needed if the address does not contain either. |
+| `publishComments` | For private repositories, see [below](#private-repositories). Off by default. |
 
 ## Use
 
@@ -71,10 +72,59 @@ mkdir -p .claude/skills
 cp -R node_modules/storybook-addon-issue-comments/skills/fix-pins .claude/skills/
 ```
 
+## Private repositories
+
+**In `storybook dev`**, comments show up if you are signed in to `gh` or `glab`, or have set
+`GITHUB_TOKEN` or `GITLAB_TOKEN`. Only your own machine can see them, and the token stays out of the
+browser.
+
+**In a published Storybook**, comments cannot be read live, but a build can save them:
+
+```ts
+options: { publishComments: true }
+```
+
+> [!WARNING]
+> Everyone who can open the published Storybook can then read the open comments and their replies.
+> GitHub Pages sites are usually public, even if the repository is private. Only use this if your
+> Storybook is behind a login, or if the comments are not sensitive.
+
+Confidential issues and internal notes of GitLab are never included.
+
+The build needs a token that can read issues. New comments show up after the next build, so let them
+start one. In GitHub Actions:
+
+```yaml
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, edited, closed, reopened, deleted]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  build:
+    # Skip issues that have nothing to do with Storybook.
+    if: github.event_name == 'push' || contains(github.event.issue.body, 'pin=')
+    runs-on: ubuntu-latest
+    steps:
+      # ...
+      - run: npx storybook build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+```
+
+In GitLab CI, add a project access token with the scope `read_api` as the masked variable
+`GITLAB_TOKEN`. To rebuild for new comments, use a pipeline schedule, or a webhook that triggers a
+pipeline.
+
 ## Good to know
 
-- **Private repositories:** comments can be created, but existing ones do not show up, because
-  Storybook reads them without a login.
 - **The address of the repository is part of the published Storybook.** Credentials are not.
 - GitHub allows 60 requests per hour without a login, shared by everyone on the same network.
 

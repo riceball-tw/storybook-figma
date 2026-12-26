@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadMainConfig } from 'storybook/internal/common';
-import type { IssueTracker } from './issue.ts';
 import { type AddonOptions, resolveTracker } from './options.ts';
 import { type StoryIndex, fetchTasks } from './tasks.ts';
+import { findToken } from './token.ts';
 
 const NAME = 'storybook-addon-issue-comments';
 
@@ -74,21 +74,5 @@ function readStoryIndex(configDir: string): StoryIndex {
     return JSON.parse(readFileSync(file, 'utf8'));
   } finally {
     rmSync(directory, { recursive: true });
-  }
-}
-
-/** Optional for public repositories, apart from the lower rate limit. */
-function findToken({ provider, repository }: IssueTracker): string | undefined {
-  const { host } = new URL(repository);
-  const [variable, command, args] =
-    provider === 'gitlab'
-      ? (['GITLAB_TOKEN', 'glab', ['config', 'get', 'token', '--host', host]] as const)
-      : (['GITHUB_TOKEN', 'gh', ['auth', 'token', '--hostname', host]] as const);
-  if (process.env[variable]) return process.env[variable];
-  try {
-    const stdio = ['ignore', 'pipe', 'ignore'] as const;
-    return execFileSync(command, args, { encoding: 'utf8', stdio: [...stdio] }).trim() || undefined;
-  } catch {
-    return undefined; // Not installed or not signed in.
   }
 }

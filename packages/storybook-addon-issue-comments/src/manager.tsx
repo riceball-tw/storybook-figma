@@ -11,8 +11,9 @@ const ADDON_ID = 'issue-comments';
 const PANEL_ID = `${ADDON_ID}/panel`;
 
 addons.register(ADDON_ID, () => {
-  const tracker = window.ISSUE_COMMENTS?.tracker;
-  const store = createThreadStore(tracker);
+  const settings = window.ISSUE_COMMENTS ?? {};
+  const { tracker } = settings;
+  const store = createThreadStore(settings);
   store.start();
 
   addons.add(`${ADDON_ID}/tool`, {

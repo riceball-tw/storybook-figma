@@ -1,5 +1,6 @@
-import type { IssueTracker } from './issue.ts';
-import { type Reply, type Thread, fetchReplies, fetchThreads } from './threads.ts';
+import type { Settings } from './settings.ts';
+import { createSource } from './source.ts';
+import type { Reply, Thread } from './threads.ts';
 
 /** GitHub allows 60 anonymous requests per hour, shared by everyone on the same network. */
 const MIN_REFRESH_INTERVAL = 2 * 60_000;
@@ -12,13 +13,23 @@ export interface ThreadState {
   /** The first load has finished, successfully or not. */
   settled: boolean;
   error: string | null;
+  /** When a build saved the comments, or null if they are live. */
+  savedAt: string | null;
 }
 
 export type ThreadStore = ReturnType<typeof createThreadStore>;
 
 /** Shared by the toolbar, the panel and the panel's title. */
-export function createThreadStore(tracker?: IssueTracker) {
-  let state: ThreadState = { threads: [], loading: false, settled: !tracker, error: null };
+export function createThreadStore(settings: Settings) {
+  const { tracker } = settings;
+  const source = createSource(settings);
+  let state: ThreadState = {
+    threads: [],
+    loading: false,
+    settled: !tracker,
+    error: null,
+    savedAt: null,
+  };
   let refreshedAt = 0;
   let changeExpected = false;
   /** The window in which someone submits an issue or a reply. */
@@ -38,7 +49,7 @@ export function createThreadStore(tracker?: IssueTracker) {
     refreshedAt = Date.now();
     update({ loading: true });
     try {
-      update({ threads: await fetchThreads(tracker), error: null });
+      update({ ...(await source.loadThreads()), error: null });
     } catch (error) {
       update({ error: error instanceof Error ? error.message : String(error) });
     } finally {
@@ -80,10 +91,9 @@ export function createThreadStore(tracker?: IssueTracker) {
     refresh,
     /** Only on request, because every thread takes one of the few anonymous requests. */
     loadReplies(thread: Thread): Promise<Reply[]> {
-      if (!tracker || thread.replies === 0) return Promise.resolve([]);
       let loading = replies.get(thread);
       if (!loading) {
-        loading = fetchReplies(tracker, thread.id);
+        loading = source.loadReplies(thread);
         replies.set(thread, loading);
         loading.catch(() => replies.delete(thread));
       }

@@ -17,7 +17,7 @@ const Footer = styled.div({ display: 'flex', alignItems: 'center', gap: 8, paddi
 export function CommentPanel({ tracker, store }: { tracker?: IssueTracker; store: ThreadStore }) {
   const api = useStorybookApi();
   const { storyId, token, link, select, clear } = useSelectedPin();
-  const { threads, loading, settled, error } = useThreads(store);
+  const { threads, loading, settled, error, savedAt } = useThreads(store);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [detached, setDetached] = useState<string[]>([]);
   const [hasPlaced, setHasPlaced] = useState(false);
@@ -60,6 +60,7 @@ export function CommentPanel({ tracker, store }: { tracker?: IssueTracker; store
       {isDraft && (
         <Composer
           tracker={tracker}
+          isDelayed={savedAt !== null}
           story={`${story.title} / ${story.name}`}
           pinLink={link}
           comment={drafts[storyId] ?? ''}
@@ -98,7 +99,11 @@ export function CommentPanel({ tracker, store }: { tracker?: IssueTracker; store
             <SyncIcon />
           </Button>
           <Note role="status">
-            {loading ? 'Loading comments…' : error && `Could not load comments: ${error}.`}
+            {loading
+              ? 'Loading comments…'
+              : error
+                ? `Could not load comments: ${error}.`
+                : savedAt && `Comments from ${new Date(savedAt).toLocaleString()}`}
           </Note>
         </Footer>
       )}

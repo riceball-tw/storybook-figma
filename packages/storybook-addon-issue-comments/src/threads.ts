@@ -40,7 +40,10 @@ export async function fetchThreads(tracker: IssueTracker, token?: string): Promi
   const api = projectApi(tracker);
   const issues =
     tracker.provider === 'gitlab'
-      ? (await getPages<GitLabIssue>(`${api}/issues?state=opened`, token)).map(fromGitLab)
+      ? (await getPages<GitLabIssue>(`${api}/issues?state=opened`, token))
+          // Not even everyone in the project may read these, and comments can get published.
+          .filter((issue) => !issue.confidential)
+          .map(fromGitLab)
       : (await getPages<GitHubIssue>(`${api}/issues?state=open`, token))
           // GitHub lists pull requests as issues.
           .filter((issue) => !issue.pull_request)
@@ -74,7 +77,7 @@ const GITLAB_NOTES = `query ($project: ID!, $issue: String!, $after: String) {
   project(fullPath: $project) {
     issue(iid: $issue) {
       notes(filter: ONLY_COMMENTS, first: ${PAGE_SIZE}, after: $after) {
-        nodes { id body createdAt author { username } }
+        nodes { id body createdAt internal author { username } }
         pageInfo { hasNextPage endCursor }
       }
     }
@@ -100,7 +103,7 @@ async function fetchGitLabReplies(
     const notes = response.data?.project?.issue?.notes;
     if (!notes) throw new Error('the issue does not exist or is private');
     replies.push(
-      ...notes.nodes.map(({ id, author, createdAt, body }) => ({
+      ...notes.nodes.filter((note) => !note.internal).map(({ id, author, createdAt, body }) => ({
         id,
         author: author?.username ?? 'ghost',
         createdAt,
@@ -172,6 +175,7 @@ interface GitLabIssue {
   author: { username: string };
   created_at: string;
   user_notes_count: number;
+  confidential: boolean;
 }
 
 interface GitLabNotes {
@@ -183,6 +187,8 @@ interface GitLabNotes {
             id: string;
             body: string;
             createdAt: string;
+            /** Only for people in the project, even if the issue is public. */
+            internal: boolean;
             author: { username: string } | null;
           }[];
           pageInfo: { hasNextPage: boolean; endCursor: string | null };
