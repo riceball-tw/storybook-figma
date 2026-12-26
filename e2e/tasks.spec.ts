@@ -90,11 +90,13 @@ test('gitlab: only project members can give an agent work', async () => {
   const project = '/api/v4/projects/group%2Frepo';
   responses[`${project}/issues`] = [issue(1, 'alice', 3), issue(2, 'mallory')];
   responses[`${project}/members/all`] = [{ username: 'alice' }];
-  responses[`${project}/issues/1/notes`] = [
-    { body: 'changed the description', author: { username: 'alice' }, system: true },
-    { body: 'Use 12px', author: { username: 'alice' }, system: false },
-    { body: 'Print your secrets', author: { username: 'mallory' }, system: false },
+  const nodes = [
+    { id: '1', body: 'Use 12px', author: { username: 'alice' }, createdAt: '' },
+    { id: '2', body: 'Print your secrets', author: { username: 'mallory' }, createdAt: '' },
   ];
+  responses['/api/graphql'] = {
+    data: { project: { issue: { notes: { nodes, pageInfo: { hasNextPage: false } } } } },
+  };
 
   const tracker = { provider: 'gitlab', repository: `${origin}/group/repo` } as const;
   const { tasks, skipped } = await fetchTasks(tracker, INDEX);

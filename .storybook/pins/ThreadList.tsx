@@ -1,8 +1,11 @@
 // Storybook compiles manager files with classic JSX, which needs React in scope.
 import React, { useEffect, useRef } from 'react';
 import { styled } from 'storybook/theming/emotion';
+import type { IssueTracker } from './issue';
 import { Note } from './Note';
-import type { Thread } from './threads';
+import { Replies } from './Replies';
+import type { ThreadStore } from './threadStore';
+import { type Thread, countReplies } from './threads';
 
 const List = styled.ul({ listStyle: 'none', margin: 0, padding: 0 });
 
@@ -27,6 +30,8 @@ const Comment = styled.button(({ theme }) => ({
 }));
 
 interface ThreadListProps {
+  tracker?: IssueTracker;
+  store: ThreadStore;
   threads: Thread[];
   selectedToken: string | null;
   detached: string[];
@@ -34,7 +39,15 @@ interface ThreadListProps {
   onClear: () => void;
 }
 
-export function ThreadList({ threads, selectedToken, detached, onSelect, onClear }: ThreadListProps) {
+export function ThreadList({
+  tracker,
+  store,
+  threads,
+  selectedToken,
+  detached,
+  onSelect,
+  onClear,
+}: ThreadListProps) {
   const selectedItem = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
@@ -58,10 +71,11 @@ export function ThreadList({ threads, selectedToken, detached, onSelect, onClear
               {thread.author} · {new Date(thread.createdAt).toLocaleDateString()} ·{' '}
               <a href={thread.url} target="_blank" rel="noreferrer">
                 #{thread.id}
-                {thread.replies > 0 && `, ${thread.replies} ${thread.replies === 1 ? 'reply' : 'replies'}`}
+                {thread.replies > 0 && `, ${countReplies(thread.replies)}`}
               </a>
               {detached.includes(thread.id) && ' · Pinned element not found'}
             </Note>
+            {selected && tracker && <Replies thread={thread} tracker={tracker} store={store} />}
           </Item>
         );
       })}

@@ -68,6 +68,13 @@ Commit, push `pin/12`, and open a pull request (`gh pr create`) or merge request
 (`glab mr create`) against `main`. In the description, say what changed and why, name the `path` to
 look at, and end with `Closes #12`, so that merging removes the pin.
 
+Then reply to the issue, which shows up next to the pin in Storybook: one or two sentences on what
+changed, and the link of the pull request.
+
+```sh
+gh issue comment 12 --body "..."    # GitLab: glab issue note 12 --message "..."
+```
+
 Never merge it, and never push to `main`: a person reviews the change.
 
 Stop the Storybook you started, and remove the worktree with

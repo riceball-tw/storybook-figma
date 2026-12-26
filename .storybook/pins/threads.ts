@@ -18,7 +18,9 @@ export interface Thread {
 }
 
 export interface Reply {
+  id: string;
   author: string;
+  createdAt: string;
   text: string;
   fromTeam?: boolean;
 }
@@ -27,6 +29,8 @@ type Issue = Pick<Thread, 'id' | 'author' | 'createdAt' | 'replies' | 'url' | 'f
   title: string;
   body: string | null;
 };
+
+export const countReplies = (count: number) => `${count} ${count === 1 ? 'reply' : 'replies'}`;
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 5;
@@ -53,19 +57,60 @@ export async function fetchReplies(
   threadId: string,
   token?: string,
 ): Promise<Reply[]> {
-  const issue = `${projectApi(tracker)}/issues/${threadId}`;
-  if (tracker.provider === 'gitlab') {
-    const notes = await getPages<GitLabNote>(`${issue}/notes?sort=asc`, token);
-    return notes
-      .filter((note) => !note.system)
-      .map((note) => ({ author: note.author.username, text: note.body }));
-  }
-  const comments = await getPages<GitHubComment>(`${issue}/comments?`, token);
+  if (tracker.provider === 'gitlab') return fetchGitLabReplies(tracker, threadId, token);
+
+  const url = `${projectApi(tracker)}/issues/${threadId}/comments?`;
+  const comments = await getPages<GitHubComment>(url, token);
   return comments.map((comment) => ({
+    id: String(comment.id),
     author: comment.user?.login ?? 'ghost',
+    createdAt: comment.created_at,
     text: comment.body,
     fromTeam: isTeam(comment.author_association),
   }));
+}
+
+const GITLAB_NOTES = `query ($project: ID!, $issue: String!, $after: String) {
+  project(fullPath: $project) {
+    issue(iid: $issue) {
+      notes(filter: ONLY_COMMENTS, first: ${PAGE_SIZE}, after: $after) {
+        nodes { id body createdAt author { username } }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }
+}`;
+
+/** Through GraphQL, because the REST API needs an access token for this, even in public projects. */
+async function fetchGitLabReplies(
+  { repository }: IssueTracker,
+  issue: string,
+  token?: string,
+): Promise<Reply[]> {
+  const { origin, pathname } = new URL(repositoryUrl(repository));
+  const replies: Reply[] = [];
+  let after: string | null = null;
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const variables = { project: pathname.slice(1), issue, after };
+    const response: GitLabNotes = await getJson(`${origin}/api/graphql`, token, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ query: GITLAB_NOTES, variables }),
+    });
+    const notes = response.data?.project?.issue?.notes;
+    if (!notes) throw new Error('the issue does not exist or is private');
+    replies.push(
+      ...notes.nodes.map(({ id, author, createdAt, body }) => ({
+        id,
+        author: author?.username ?? 'ghost',
+        createdAt,
+        text: body,
+      })),
+    );
+    if (!notes.pageInfo.hasNextPage) break;
+    after = notes.pageInfo.endCursor;
+  }
+  return replies;
 }
 
 /** Usernames of everyone in a GitLab project, including through its groups. */
@@ -99,8 +144,10 @@ interface GitHubIssue {
 }
 
 interface GitHubComment {
+  id: number;
   body: string;
   user: { login: string } | null;
+  created_at: string;
   author_association: string;
 }
 
@@ -127,11 +174,22 @@ interface GitLabIssue {
   user_notes_count: number;
 }
 
-interface GitLabNote {
-  body: string;
-  author: { username: string };
-  /** Activity such as "changed the description". */
-  system: boolean;
+interface GitLabNotes {
+  data?: {
+    project: {
+      issue: {
+        notes: {
+          nodes: {
+            id: string;
+            body: string;
+            createdAt: string;
+            author: { username: string } | null;
+          }[];
+          pageInfo: { hasNextPage: boolean; endCursor: string | null };
+        };
+      } | null;
+    } | null;
+  };
 }
 
 const fromGitLab = (issue: GitLabIssue): Issue => ({
@@ -154,11 +212,12 @@ async function getPages<T>(url: string, token?: string): Promise<T[]> {
   return items;
 }
 
-async function getJson<T>(url: string, token?: string): Promise<T> {
+async function getJson<T>(url: string, token?: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
+    ...init,
     cache: 'no-store',
     // GitHub and GitLab both accept this for every kind of token.
-    headers: token ? { authorization: `Bearer ${token}` } : {},
+    headers: { ...init?.headers, ...(token && { authorization: `Bearer ${token}` }) },
   }).catch(() => {
     throw new Error('the server could not be reached');
   });

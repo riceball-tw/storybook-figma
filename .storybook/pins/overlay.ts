@@ -35,6 +35,11 @@ const STYLES = `
   /* Hang below the point when there is no room above it. */
   .pin[data-below] { margin: 0; border-radius: 0 12px 12px 12px; }
   .pin[aria-pressed='true'] { z-index: 1; background: #4c1d95; outline: 2px solid #7c3aed; }
+  .pin[data-replies]::after {
+    content: attr(data-replies); position: absolute; top: -8px; right: -8px; min-width: 16px;
+    box-sizing: border-box; padding: 2px 4px; border: 1px solid #7c3aed; border-radius: 8px;
+    background: #fff; color: #4c1d95; font-size: 10px;
+  }
   .pin:focus-visible { outline: 3px solid #f59e0b; }
 `;
 
@@ -117,6 +122,8 @@ export function createOverlay({ onPlace, onCancel, onSelect, onDetachedChange }:
     for (const { pin, marker } of views) {
       marker.ariaLabel = pin.description;
       marker.ariaPressed = String(pin.selected);
+      if (pin.replies > 0) marker.dataset.replies = String(pin.replies);
+      else delete marker.dataset.replies;
     }
   }
 
@@ -228,6 +235,7 @@ export function createOverlay({ onPlace, onCancel, onSelect, onDetachedChange }:
         description: 'New comment',
         anchor: { ...placement, storyId: '' },
         selected: true,
+        replies: 0,
       },
     ]);
   }

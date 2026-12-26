@@ -22,6 +22,7 @@ export interface CanvasPin {
   description: string;
   anchor: Anchor;
   selected: boolean;
+  replies: number;
 }
 
 export interface SyncPayload {

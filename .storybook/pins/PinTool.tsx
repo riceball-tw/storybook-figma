@@ -20,6 +20,7 @@ import {
   type SyncPayload,
 } from './events';
 import type { ThreadStore } from './threadStore';
+import { countReplies } from './threads';
 import { useSelectedPin, useThreads } from './usePins';
 
 const SHORTCUT = ['alt', 'C'];
@@ -43,12 +44,15 @@ export function PinTool({ addonId, panelId, store }: PinToolProps) {
       .filter((thread) => !hidden || thread.token === token)
       .map((thread) => ({
         id: thread.id,
-        description: `Comment ${thread.id}: ${thread.comment}`,
+        description:
+          `Comment ${thread.id}: ${thread.comment}` +
+          (thread.replies > 0 ? `, ${countReplies(thread.replies)}` : ''),
         anchor: thread.anchor,
         selected: thread.token === token,
+        replies: thread.replies,
       }));
     if (anchor && !visible.some((pin) => pin.selected)) {
-      visible.push({ id: DRAFT_ID, description: 'New comment', anchor, selected: true });
+      visible.push({ id: DRAFT_ID, description: 'New comment', anchor, selected: true, replies: 0 });
     }
     return visible;
   }, [threads, hidden, token, anchor]);

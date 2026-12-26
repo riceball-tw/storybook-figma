@@ -67,7 +67,7 @@ export function CommentPanel({ tracker, store }: { tracker?: IssueTracker; store
           onChange={setComment}
           onIssueOpened={() => {
             submittedStory.current = storyId;
-            store.expectNewThread();
+            store.expectChange();
           }}
         />
       )}
@@ -78,6 +78,8 @@ export function CommentPanel({ tracker, store }: { tracker?: IssueTracker; store
         />
       )}
       <ThreadList
+        tracker={tracker}
+        store={store}
         threads={threads}
         selectedToken={token}
         detached={detached}

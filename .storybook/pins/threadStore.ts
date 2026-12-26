@@ -1,5 +1,5 @@
 import type { IssueTracker } from './issue';
-import { type Thread, fetchThreads } from './threads';
+import { type Reply, type Thread, fetchReplies, fetchThreads } from './threads';
 
 /** GitHub allows 60 anonymous requests per hour, shared by everyone on the same network. */
 const MIN_REFRESH_INTERVAL = 2 * 60_000;
@@ -18,7 +18,9 @@ export type ThreadStore = ReturnType<typeof createThreadStore>;
 export function createThreadStore(tracker?: IssueTracker) {
   let state: ThreadState = { threads: [], loading: false, settled: !tracker, error: null };
   let refreshedAt = 0;
-  let issueOpened = false;
+  let changeExpected = false;
+  /** Threads are new objects after each refresh, so replies are loaded again then. */
+  const replies = new WeakMap<Thread, Promise<Reply[]>>();
   const listeners = new Set<() => void>();
 
   function update(changes: Partial<ThreadState>) {
@@ -41,8 +43,8 @@ export function createThreadStore(tracker?: IssueTracker) {
 
   function onVisibilityChange() {
     if (document.visibilityState !== 'visible') return;
-    if (!issueOpened && Date.now() - refreshedAt < MIN_REFRESH_INTERVAL) return;
-    issueOpened = false;
+    if (!changeExpected && Date.now() - refreshedAt < MIN_REFRESH_INTERVAL) return;
+    changeExpected = false;
     void refresh();
   }
 
@@ -55,9 +57,20 @@ export function createThreadStore(tracker?: IssueTracker) {
       };
     },
     refresh,
-    /** Someone is about to submit an issue, so look for it as soon as they come back. */
-    expectNewThread() {
-      issueOpened = true;
+    /** Only on request, because every thread takes one of the few anonymous requests. */
+    loadReplies(thread: Thread): Promise<Reply[]> {
+      if (!tracker || thread.replies === 0) return Promise.resolve([]);
+      let loading = replies.get(thread);
+      if (!loading) {
+        loading = fetchReplies(tracker, thread.id);
+        replies.set(thread, loading);
+        loading.catch(() => replies.delete(thread));
+      }
+      return loading;
+    },
+    /** Someone is about to submit an issue or a reply, so refresh as soon as they come back. */
+    expectChange() {
+      changeExpected = true;
     },
     start() {
       document.addEventListener('visibilitychange', onVisibilityChange);
