@@ -3,7 +3,7 @@
 Pin comments to your Storybook stories, like in Figma. Every comment is a GitHub or GitLab issue, so
 there is no backend to run, and it works in a published, static Storybook.
 
-[![A pin is dropped on a button in Storybook, becomes a GitHub issue, and the button gets fixed](.github/assets/demo.gif)](https://github.com/riceball-tw/storybook-addon-issue-comments/blob/main/.github/assets/demo.mp4)
+[![A pin is dropped on a button in Storybook, becomes a GitHub issue, and the button gets fixed](.github/assets/demo.gif)](https://riceball-tw.github.io/storybook-addon-issue-comments/demo.mp4)
 
 **[Try the demo](https://riceball-tw.github.io/storybook-addon-issue-comments/)** · **[Read the documentation](packages/storybook-addon-issue-comments/README.md)**
 
