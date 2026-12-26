@@ -1,7 +1,6 @@
 {
   "name": "storybook-addon-issue-comments",
   "version": "0.1.0",
-  "private": true,
   "description": "Pin comments to stories, saved as GitHub or GitLab issues. No backend needed.",
   "keywords": [
     "storybook-addon",
@@ -13,6 +12,8 @@
     "gitlab-issues"
   ],
   "homepage": "https://github.com/riceball-tw/storybook-figma/tree/main/packages/storybook-addon-issue-comments",
+  "license": "MIT",
+  "author": "riceball-tw",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/riceball-tw/storybook-figma.git",

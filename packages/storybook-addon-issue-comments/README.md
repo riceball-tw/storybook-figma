@@ -77,3 +77,7 @@ cp -R node_modules/storybook-addon-issue-comments/skills/fix-pins .claude/skills
   Storybook reads them without a login.
 - **The address of the repository is part of the published Storybook.** Credentials are not.
 - GitHub allows 60 requests per hour without a login, shared by everyone on the same network.
+
+## License
+
+MIT
